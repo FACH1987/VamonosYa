@@ -49,6 +49,17 @@ button { cursor: pointer; }
 
 .topbar-right { display: flex; align-items: center; gap: 23px; }
 .tagline { color: var(--muted); font-size: 13px; font-weight: 600; }
+.install-button {
+  color: white;
+  background: var(--blue);
+  border: 1px solid var(--blue);
+  border-radius: 999px;
+  padding: 11px 18px;
+  font-size: 13px;
+  font-weight: 750;
+  transition: background .2s, transform .2s;
+}
+.install-button:hover { background: var(--blue-dark); transform: translateY(-1px); }
 .account-button {
   color: var(--blue);
   background: white;
@@ -292,6 +303,7 @@ footer {
   .brand-name { font-size: 19px; }
   .topbar-right { gap: 10px; }
   .tagline { display: none; }
+  .install-button { padding: 9px 11px; font-size: 11px; }
   .account-button { padding: 9px 13px; font-size: 12px; }
   .hero-inner { padding: 52px 20px 103px; }
   h1 { letter-spacing: -1.7px; }

@@ -6,11 +6,17 @@ La Terminal de Nicaragua en tu Celular.
 
 Abre `index.html` en un navegador para probar la aplicación.
 
+## Instalar la app
+
+En un navegador compatible, usa el botón **Instalar app**. En iPhone o iPad,
+abre la página en Safari y selecciona **Compartir > Añadir a pantalla de inicio**.
+La instalación requiere conexión HTTPS.
+
 ## Publicación
 
 El sitio se publica en GitHub Pages automáticamente al subir cambios a la rama
-`main`. El flujo de publicación solo incluye `index.html`, `styles.css` y
-`script.js`.
+`main`. El flujo de publicación incluye los archivos de la app, el manifiesto PWA,
+el service worker y los iconos de instalación.
 
 Dominio configurado: <https://vamonosya.gueguensedigital.com>
 
