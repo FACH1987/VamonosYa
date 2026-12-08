@@ -1,10 +1,51 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#174be8"/>
-  <path d="M256 462S82 305 82 202a174 174 0 1 1 348 0c0 103-174 260-174 260Z" fill="#fff"/>
-  <circle cx="256" cy="199" r="132" fill="#174be8"/>
-  <path d="M139 206c0-20 16-36 36-36h105c22 0 39 14 45 34l9 29h25c18 0 32 14 32 32v40h-34a34 34 0 0 1-66 0h-77a34 34 0 0 1-66 0h-9v-99Z" fill="#fff"/>
-  <path d="M178 187h97c8 0 15 5 18 13l9 27H178v-40Z" fill="#ff872e"/>
-  <path d="M181 264h94l-23-22h40l35 34-35 34h-40l23-22h-94v-24Z" fill="#20b66d"/>
-  <circle cx="218" cy="305" r="14" fill="#174be8"/>
-  <circle cx="324" cy="305" r="14" fill="#174be8"/>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#4382ff"/>
+      <stop offset="1" stop-color="#1036b8"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="150" y1="44" x2="365" y2="460" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff"/>
+      <stop offset=".62" stop-color="#f1f5ff"/>
+      <stop offset="1" stop-color="#c5d5ff"/>
+    </linearGradient>
+    <linearGradient id="well" x1="155" y1="80" x2="353" y2="323" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3c74f6"/>
+      <stop offset="1" stop-color="#1238ae"/>
+    </linearGradient>
+    <linearGradient id="bus" x1="160" y1="170" x2="350" y2="337" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff"/>
+      <stop offset=".65" stop-color="#f2f6ff"/>
+      <stop offset="1" stop-color="#cbd8f8"/>
+    </linearGradient>
+    <linearGradient id="window" x1="178" y1="187" x2="302" y2="235" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffb05f"/>
+      <stop offset="1" stop-color="#f36a1f"/>
+    </linearGradient>
+    <linearGradient id="arrow" x1="190" y1="240" x2="329" y2="310" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#42d98b"/>
+      <stop offset="1" stop-color="#0b9859"/>
+    </linearGradient>
+    <filter id="pinShadow" x="35" y="12" width="442" height="490" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="13" stdDeviation="11" flood-color="#081f70" flood-opacity=".48"/>
+    </filter>
+    <filter id="detailShadow" x="115" y="150" width="300" height="205" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="7" stdDeviation="5" flood-color="#071f73" flood-opacity=".4"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#background)"/>
+  <circle cx="93" cy="82" r="150" fill="#fff" opacity=".045"/>
+  <path d="M256 462S82 305 82 202a174 174 0 1 1 348 0c0 103-174 260-174 260Z" transform="translate(0 10)" fill="#092780" opacity=".8"/>
+  <path d="M256 462S82 305 82 202a174 174 0 1 1 348 0c0 103-174 260-174 260Z" fill="url(#pin)" filter="url(#pinShadow)"/>
+  <path d="M256 65a137 137 0 0 1 137 137" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".85"/>
+  <circle cx="256" cy="199" r="132" fill="url(#well)" stroke="#91b5ff" stroke-width="6"/>
+  <path d="M139 206c0-20 16-36 36-36h105c22 0 39 14 45 34l9 29h25c18 0 32 14 32 32v40h-34a34 34 0 0 1-66 0h-77a34 34 0 0 1-66 0h-9v-99Z" transform="translate(0 9)" fill="#0b2d8d" opacity=".8"/>
+  <path d="M139 206c0-20 16-36 36-36h105c22 0 39 14 45 34l9 29h25c18 0 32 14 32 32v40h-34a34 34 0 0 1-66 0h-77a34 34 0 0 1-66 0h-9v-99Z" fill="url(#bus)" stroke="#d7e2ff" stroke-width="4" filter="url(#detailShadow)"/>
+  <path d="M178 187h97c8 0 15 5 18 13l9 27H178v-40Z" fill="url(#window)" stroke="#ffd19e" stroke-width="3"/>
+  <path d="M188 194h67" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+  <path d="M181 264h94l-23-22h40l35 34-35 34h-40l23-22h-94v-24Z" transform="translate(0 7)" fill="#087548" opacity=".85"/>
+  <path d="M181 264h94l-23-22h40l35 34-35 34h-40l23-22h-94v-24Z" fill="url(#arrow)" filter="url(#detailShadow)"/>
+  <path d="M188 269h76" stroke="#baf5d5" stroke-width="5" stroke-linecap="round" opacity=".65"/>
+  <circle cx="218" cy="305" r="15" fill="#1238ae" stroke="#8eafff" stroke-width="5"/>
+  <circle cx="324" cy="305" r="15" fill="#1238ae" stroke="#8eafff" stroke-width="5"/>
 </svg>
