@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174be8">
+  <meta name="description" content="VamonosYa: La Terminal de Nicaragua en tu Celular. Encuentra tu próximo viaje en bus.">
+  <title>VamonosYa | La Terminal de Nicaragua en tu Celular</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="VamonosYa, inicio">
+      <svg class="brand-icon" viewBox="0 0 48 48" role="img" aria-label="Pin de ubicación con bus en forma de flecha">
+        <path d="M24 45S7.5 29.7 7.5 19.8a16.5 16.5 0 1 1 33 0C40.5 29.7 24 45 24 45Z" fill="#174be8"/>
+        <path d="M24 32.2a12.1 12.1 0 1 0 0-24.2 12.1 12.1 0 0 0 0 24.2Z" fill="#fff"/>
+        <path d="M13.2 17.4c0-2 1.6-3.5 3.6-3.5h8.1c1.7 0 3 1 3.5 2.5l.8 2.2h2.1c1.6 0 2.8 1.3 2.8 2.8v4.1h-2.7a2.8 2.8 0 0 1-5.3 0H20a2.8 2.8 0 0 1-5.3 0h-1.5v-8.1Z" fill="#174be8"/>
+        <path d="M16.8 16.2h7.5c.6 0 1.1.4 1.3 1l.5 1.5h-9.3v-2.5Z" fill="#ff872e"/>
+        <path d="M16.5 22.2h8.7l-2.5-2.3h4.2l2.5 2.3-2.5 2.3h-4.2l2.5-2.3h-8.7Z" fill="#20b66d"/>
+        <circle cx="17.3" cy="25.6" r="1.1" fill="#fff"/>
+        <circle cx="29.5" cy="25.6" r="1.1" fill="#fff"/>
+      </svg>
+      <span class="brand-name">Vamonos<span>Ya</span></span>
+    </a>
+    <div class="topbar-right">
+      <span class="tagline">La Terminal de Nicaragua en tu Celular</span>
+      <button class="account-button" type="button" id="accountButton">Iniciar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-inner">
+        <span class="eyebrow"><span class="eyebrow-dot"></span> Viajar por Nicaragua, ahora es más fácil</span>
+        <h1>Tu próximo destino<br>está más cerca.</h1>
+        <p class="hero-copy">Encuentra tu ruta, compara horarios y prepárate para decir:<br>¡Vámonos ya!</p>
+      </div>
+    </section>
+
+    <form class="search-card" id="tripSearch">
+      <div class="search-title-row">
+        <h2 class="search-title">¿A dónde vamos?</h2>
+        <span class="one-way">✦ &nbsp;Tu viaje empieza aquí</span>
+      </div>
+      <div class="search-fields">
+        <div class="field">
+          <label for="origin">SALIDA DESDE</label>
+          <select id="origin" name="origin" required>
+            <option value="Managua">Managua</option>
+            <option value="León">León</option>
+            <option value="Granada">Granada</option>
+            <option value="Masaya">Masaya</option>
+            <option value="Matagalpa">Matagalpa</option>
+            <option value="Estelí">Estelí</option>
+            <option value="San Juan del Sur">San Juan del Sur</option>
+          </select>
+        </div>
+        <button class="swap-button" type="button" id="swapButton" aria-label="Intercambiar origen y destino" title="Intercambiar ruta">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 7h13m0 0-3-3m3 3-3 3M17 17H4m0 0 3 3m-3-3 3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="field">
+          <label for="destination">LLEGADA A</label>
+          <select id="destination" name="destination" required>
+            <option value="León">León</option>
+            <option value="Managua">Managua</option>
+            <option value="Granada">Granada</option>
+            <option value="Masaya">Masaya</option>
+            <option value="Matagalpa">Matagalpa</option>
+            <option value="Estelí">Estelí</option>
+            <option value="San Juan del Sur">San Juan del Sur</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="travelDate">FECHA DE VIAJE</label>
+          <input id="travelDate" name="travelDate" type="date" required>
+        </div>
+        <div class="field">
+          <label for="passengers">PASAJEROS</label>
+          <select id="passengers" name="passengers">
+            <option value="1">1 pasajero</option>
+            <option value="2">2 pasajeros</option>
+            <option value="3">3 pasajeros</option>
+            <option value="4">4 pasajeros</option>
+            <option value="5">5 pasajeros</option>
+          </select>
+        </div>
+        <button class="search-button" type="submit">Buscar viajes &nbsp;→</button>
+      </div>
+      <p class="notice" id="searchNotice" role="status" aria-live="polite"></p>
+    </form>
+
+    <section class="content" aria-labelledby="popularTitle">
+      <div class="section-heading">
+        <div>
+          <h2 id="popularTitle">Rutas populares</h2>
+          <p>Los destinos favoritos de los nicaragüenses</p>
+        </div>
+        <a class="all-routes" href="#tripSearch">Explorar rutas <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="routes">
+        <article class="route-card">
+          <div class="route-top">
+            <span class="route-label">RUTA DESTACADA</span>
+            <span class="route-icon" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M4 17V6.8C4 5.25 5.25 4 6.8 4h8.4c1.55 0 2.8 1.25 2.8 2.8V17m-14 0h14m-14 0v2h2v-2m12 0v2h-2v-2M4.5 9h13M8 13h.01M14 13h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </div>
+          <h3 class="route-name">Managua <span aria-hidden="true">→</span> León</h3>
+          <div class="route-meta">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Aproximadamente 1 h 45 min
+          </div>
+          <div class="route-bottom"><div><div class="price-note">Desde</div><div class="price">C$ 80 <small>/ persona</small></div></div><a class="book-link" href="#tripSearch" data-route="Managua|León">Ver horarios →</a></div>
+        </article>
+        <article class="route-card">
+          <div class="route-top">
+            <span class="route-label">ESCAPADA FAVORITA</span>
+            <span class="route-icon" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M4 17V6.8C4 5.25 5.25 4 6.8 4h8.4c1.55 0 2.8 1.25 2.8 2.8V17m-14 0h14m-14 0v2h2v-2m12 0v2h-2v-2M4.5 9h13M8 13h.01M14 13h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </div>
+          <h3 class="route-name">Managua <span aria-hidden="true">→</span> Granada</h3>
+          <div class="route-meta">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Aproximadamente 1 h 15 min
+          </div>
+          <div class="route-bottom"><div><div class="price-note">Desde</div><div class="price">C$ 50 <small>/ persona</small></div></div><a class="book-link" href="#tripSearch" data-route="Managua|Granada">Ver horarios →</a></div>
+        </article>
+        <article class="route-card">
+          <div class="route-top">
+            <span class="route-label">CERCA DEL MAR</span>
+            <span class="route-icon" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M4 17V6.8C4 5.25 5.25 4 6.8 4h8.4c1.55 0 2.8 1.25 2.8 2.8V17m-14 0h14m-14 0v2h2v-2m12 0v2h-2v-2M4.5 9h13M8 13h.01M14 13h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </div>
+          <h3 class="route-name">Managua <span aria-hidden="true">→</span> San Juan del Sur</h3>
+          <div class="route-meta">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Aproximadamente 2 h 30 min
+          </div>
+          <div class="route-bottom"><div><div class="price-note">Desde</div><div class="price">C$ 120 <small>/ persona</small></div></div><a class="book-link" href="#tripSearch" data-route="Managua|San Juan del Sur">Ver horarios →</a></div>
+        </article>
+      </div>
+      <div class="trust-row" aria-label="Ventajas de VamonosYa">
+        <span class="trust-item"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Compra fácil y segura</span>
+        <span class="trust-item"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Rutas de todo Nicaragua</span>
+        <span class="trust-item"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Viaja a tu manera</span>
+      </div>
+    </section>
+  </main>
+
+  <footer>© <span id="currentYear"></span> VamonosYa · La Terminal de Nicaragua en tu Celular</footer>
+
+  <script src="script.js" defer></script>
+</body>
+</html>
