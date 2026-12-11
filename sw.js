@@ -1,4 +1,4 @@
-const CACHE_NAME = "vamonosya-shell-v1";
+const CACHE_NAME = "vamonosya-shell-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -7,7 +7,10 @@ const APP_SHELL = [
   "./manifest.webmanifest",
   "./icons/vamonosya.svg",
   "./icons/vamonosya-192.png",
-  "./icons/vamonosya-512.png"
+  "./icons/vamonosya-512.png",
+  "./assets/destinos/granada.jpg",
+  "./assets/destinos/ometepe.jpg",
+  "./assets/destinos/san-juan-del-sur.jpg"
 ];
 
 self.addEventListener("install", (event) => {
