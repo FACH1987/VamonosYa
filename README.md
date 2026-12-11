@@ -4,7 +4,18 @@ La Terminal de Nicaragua en tu Celular.
 
 ## Desarrollo local
 
-Abre `index.html` en un navegador para probar la aplicación.
+Para usar el buscador con SQL Server, sigue la preparación de la base y ejecuta estos comandos desde la raíz del proyecto en Windows.
+
+```powershell
+npm.cmd ci
+npm.cmd start
+```
+
+Abre <http://127.0.0.1:3000>. El servidor local usa Node.js 22 o posterior, ODBC Driver 18 y autenticación de Windows contra `.\SQLEXPRESS`. GitHub Pages sirve la versión estática. El buscador en el sitio público requiere alojar la API.
+
+## Base de datos
+
+Los scripts de SQL Server y su guía de instalación están en [`database`](./database/README.md). El modelo cubre cooperativas, usuarios, autobuses, destinos, terminales, rutas, horarios y viajes publicados.
 
 ## Instalar la app
 

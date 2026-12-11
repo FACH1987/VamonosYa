@@ -346,6 +346,36 @@ h1 {
   font-weight: 650;
 }
 .notice.visible { display: block; }
+.trip-results {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+.trip-results li {
+  padding: 12px 0;
+  border-top: 1px solid #dbe4ff;
+}
+.trip-results span { display: block; margin-top: 4px; }
+.search-button:disabled { cursor: wait; opacity: .75; }
+.coop-dialog {
+  width: min(520px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 22px;
+  border: 1px solid #dbe4ff;
+  border-radius: 18px;
+  color: var(--ink);
+}
+.coop-dialog::backdrop { background: rgb(12 25 60 / 55%); }
+.coop-heading, .coop-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.coop-heading { justify-content: space-between; }
+.coop-heading h2 { margin: 0; font-size: 1.25rem; }
+.coop-form { display: grid; gap: 12px; }
+.coop-form[hidden] { display: none; }
+.coop-form label { display: grid; gap: 5px; font-size: .9rem; font-weight: 600; }
+.coop-form input { width: 100%; padding: 9px 12px; border: 1px solid #a8b8d8; border-radius: 8px; }
+.coop-form .search-button { width: 100%; min-height: 42px; }
+.coop-actions { margin-top: 16px; }
+.coop-actions button:disabled { opacity: .55; cursor: default; }
 
 footer {
   padding: 21px 24px;

@@ -31,7 +31,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir _site
-          cp index.html styles.css script.js manifest.webmanifest sw.js _site/
+          cp index.html styles.css script.js cooperative.js manifest.webmanifest sw.js _site/
           cp -R icons _site/icons
           cp -R assets _site/assets
 

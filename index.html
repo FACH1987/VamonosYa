@@ -31,7 +31,7 @@
     <div class="topbar-right">
       <span class="tagline">La Terminal de Nicaragua en tu Celular</span>
       <button class="install-button" type="button" id="installButton">Instalar app</button>
-      <button class="account-button" type="button" id="accountButton">Iniciar sesión</button>
+      <button class="account-button" type="button" id="accountButton">Cooperativas</button>
     </div>
   </header>
 
@@ -119,6 +119,7 @@
         <button class="search-button" type="submit">Buscar viajes &nbsp;→</button>
       </div>
       <p class="notice" id="searchNotice" role="status" aria-live="polite"></p>
+      <ul class="trip-results" id="tripResults" aria-label="Viajes disponibles" hidden></ul>
     </form>
 
     <section class="content" aria-labelledby="popularTitle">
@@ -181,8 +182,49 @@
     </section>
   </main>
 
+  <dialog class="coop-dialog" id="cooperativeDialog" aria-labelledby="cooperativeTitle">
+    <header class="coop-heading">
+      <h2 id="cooperativeTitle">Cuenta de cooperativa</h2>
+      <button class="account-button" type="button" id="closeCooperative">Cerrar</button>
+    </header>
+    <p id="cooperativeStatus" role="status" aria-live="polite"></p>
+
+    <form class="coop-form" id="cooperativeLogin" method="post" action="./api/cooperativas/login">
+      <label>Correo <input name="correo" type="email" autocomplete="username" maxlength="254" required></label>
+      <label>Contraseña <input name="contrasena" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <button class="search-button" type="submit">Iniciar sesión</button>
+      <button class="account-button" type="button" id="showCooperativeRegistration">Registrar mi cooperativa</button>
+    </form>
+
+    <form class="coop-form" id="cooperativeRegistration" method="post" action="./api/cooperativas/registro" hidden>
+      <label>Razón social <input name="razonSocial" autocomplete="organization" maxlength="180" required></label>
+      <label>Nombre comercial <input name="nombreComercial" maxlength="150" required></label>
+      <label>RUC (opcional) <input name="ruc" maxlength="20"></label>
+      <label>Teléfono <input name="telefono" type="tel" autocomplete="tel" maxlength="30" required></label>
+      <label>Nombre del responsable <input name="nombreResponsable" autocomplete="name" maxlength="150" required></label>
+      <label>Correo <input name="correo" type="email" autocomplete="username" maxlength="254" required></label>
+      <label>Contraseña <input name="contrasena" type="password" autocomplete="new-password" minlength="15" maxlength="128" aria-describedby="cooperativePasswordHint" required></label>
+      <small id="cooperativePasswordHint">Usa al menos 15 caracteres.</small>
+      <label>Confirma la contraseña <input name="confirmacion" type="password" autocomplete="new-password" minlength="15" maxlength="128" required></label>
+      <button class="search-button" type="submit">Crear cuenta</button>
+      <button class="account-button" type="button" id="showCooperativeLogin">Volver a iniciar sesión</button>
+    </form>
+
+    <section id="cooperativeDashboard" aria-labelledby="cooperativeTripsTitle" hidden>
+      <p id="cooperativeName"></p>
+      <h3 id="cooperativeTripsTitle">Mis viajes publicados</h3>
+      <ul class="trip-results" id="cooperativeTrips"></ul>
+      <div class="coop-actions">
+        <button class="account-button" type="button" id="previousCooperativePage" disabled>Anterior</button>
+        <button class="account-button" type="button" id="nextCooperativePage" disabled>Siguiente</button>
+        <button class="account-button" type="button" id="cooperativeLogout">Cerrar sesión</button>
+      </div>
+    </section>
+  </dialog>
+
   <footer>© <span id="currentYear"></span> VamonosYa · La Terminal de Nicaragua en tu Celular</footer>
 
   <script src="script.js" defer></script>
+  <script src="cooperative.js" defer></script>
 </body>
 </html>

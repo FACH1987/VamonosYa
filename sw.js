@@ -1,9 +1,10 @@
-const CACHE_NAME = "vamonosya-shell-v2";
+const CACHE_NAME = "vamonosya-shell-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./script.js",
+  "./cooperative.js",
   "./manifest.webmanifest",
   "./icons/vamonosya.svg",
   "./icons/vamonosya-192.png",
@@ -33,7 +34,9 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) {
+  const url = new URL(event.request.url);
+  const apiPath = new URL("./api/", self.registration.scope).pathname;
+  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith(apiPath)) {
     return;
   }
 

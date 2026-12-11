@@ -159,12 +159,52 @@ window.addEventListener("appinstalled", () => {
   notice.classList.add("visible");
 });
 
-const today = new Date();
-const localToday = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
-  .toISOString()
-  .slice(0, 10);
+const localToday = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Managua" }).format(new Date());
 travelDate.min = localToday;
 travelDate.value = localToday;
+
+const tripSearch = document.querySelector("#tripSearch");
+const searchButton = tripSearch.querySelector(".search-button");
+const tripResults = document.querySelector("#tripResults");
+const tripTime = new Intl.DateTimeFormat("es-NI", {
+  timeZone: "America/Managua", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+});
+let catalogRequest;
+
+async function fetchApi(path) {
+  const response = await fetch(`./api/${path}`, { cache: "no-store" });
+  if (!response.ok) throw new Error("La consulta no se pudo completar.");
+  return response.json();
+}
+
+function loadDestinations() {
+  catalogRequest ??= fetchApi("destinos").then((destinations) => {
+    for (const field of [origin, destination]) {
+      const previous = field.selectedOptions[0];
+      const options = destinations.map(({ nombre, id }) => new Option(nombre, id));
+      field.replaceChildren(...options);
+      const match = options.find((option) => option.value === previous?.value || option.text === previous?.text);
+      if (match) field.value = match.value;
+    }
+  }).catch((error) => {
+    catalogRequest = null;
+    throw error;
+  });
+  return catalogRequest;
+}
+
+function renderTrip(trip, departureFormat = tripTime) {
+  const item = document.createElement("li");
+  const title = document.createElement("strong");
+  const details = document.createElement("span");
+  const price = new Intl.NumberFormat("es-NI", { style: "currency", currency: trip.moneda }).format(trip.precio);
+  title.textContent = `${departureFormat.format(new Date(trip.salida))} · ${trip.cooperativa} · ${price} por persona`;
+  details.textContent = `${trip.terminalOrigen} → ${trip.terminalDestino} · ${trip.cupos} cupos`;
+  item.append(title, details);
+  return item;
+}
+
+loadDestinations().catch(() => {});
 
 document.querySelector("#swapButton").addEventListener("click", () => {
   const previousOrigin = origin.value;
@@ -172,35 +212,50 @@ document.querySelector("#swapButton").addEventListener("click", () => {
   destination.value = previousOrigin;
 });
 
-document.querySelector("#tripSearch").addEventListener("submit", (event) => {
+tripSearch.addEventListener("submit", async (event) => {
   event.preventDefault();
-
-  if (origin.value === destination.value) {
-    notice.textContent = "Elige ciudades diferentes para encontrar tu viaje.";
-    notice.classList.add("visible");
-    return;
-  }
-
-  const formattedDate = new Intl.DateTimeFormat("es-NI", {
-    day: "numeric",
-    month: "long",
-    year: "numeric"
-  }).format(new Date(`${travelDate.value}T12:00:00`));
-
-  notice.textContent = `¡Listo! Buscando viajes de ${origin.value} a ${destination.value} para el ${formattedDate}.`;
+  tripResults.replaceChildren();
+  tripResults.hidden = true;
+  const from = origin.selectedOptions[0]?.text;
+  const to = destination.selectedOptions[0]?.text;
+  const date = travelDate.value;
+  const passengers = document.querySelector("#passengers").value;
   notice.classList.add("visible");
+
+  searchButton.disabled = true;
+  notice.textContent = `Buscando viajes de ${from} a ${to}…`;
+  try {
+    await loadDestinations();
+    const originId = origin.value;
+    const destinationId = destination.value;
+    if (!originId || !destinationId || origin.selectedOptions[0].text !== from || destination.selectedOptions[0].text !== to) {
+      notice.textContent = "Selecciona dos destinos del catálogo.";
+      return;
+    }
+    if (originId === destinationId) {
+      notice.textContent = "Elige ciudades diferentes para encontrar tu viaje.";
+      return;
+    }
+    const query = new URLSearchParams({ origenId: originId, destinoId: destinationId, fecha: date, pasajeros: passengers });
+    const trips = await fetchApi(`viajes?${query}`);
+    tripResults.replaceChildren(...trips.map(renderTrip));
+    tripResults.hidden = trips.length === 0;
+    notice.textContent = trips.length
+      ? `Resultado para ${from} → ${to} (${date}).`
+      : `No hay viajes disponibles de ${from} a ${to} para esa fecha y cantidad de pasajeros.`;
+  } catch {
+    notice.textContent = "El buscador no pudo conectarse al servicio de viajes. Inténtalo de nuevo.";
+  } finally {
+    searchButton.disabled = false;
+  }
 });
 
 document.querySelectorAll("[data-route]").forEach((link) => {
   link.addEventListener("click", () => {
     const [from, to] = link.dataset.route.split("|");
-    origin.value = from;
-    destination.value = to;
+    const fromOption = [...origin.options].find((option) => option.text === from);
+    const toOption = [...destination.options].find((option) => option.text === to);
+    if (fromOption) origin.value = fromOption.value;
+    if (toOption) destination.value = toOption.value;
   });
-});
-
-document.querySelector("#accountButton").addEventListener("click", () => {
-  notice.textContent = "Muy pronto podrás iniciar sesión y gestionar tus viajes desde aquí.";
-  notice.classList.add("visible");
-  document.querySelector("#tripSearch").scrollIntoView({ behavior: "smooth", block: "center" });
 });
