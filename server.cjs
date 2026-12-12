@@ -1,20 +1,20 @@
 const { createServer } = require("node:http");
 const { readFile } = require("node:fs/promises");
 const { join } = require("node:path");
-const sql = require("mssql/msnodesqlv8");
 const { cooperativeApi } = require("./cooperative-api.cjs");
+const { azureMode, databaseRequest, sql } = require("./database.cjs");
 
-const host = "127.0.0.1";
-const port = Number(process.env.VAMONOSYA_PORT || 3000);
-const origins = new Set(process.env.VAMONOSYA_ORIGIN
-  ? [new URL(process.env.VAMONOSYA_ORIGIN).origin]
+const host = azureMode ? "0.0.0.0" : "127.0.0.1";
+const port = Number(azureMode ? process.env.PORT || 8080 : process.env.VAMONOSYA_PORT || 3000);
+const configuredOrigin = process.env.VAMONOSYA_ORIGIN ||
+  (azureMode && process.env.WEBSITE_HOSTNAME ? `https://${process.env.WEBSITE_HOSTNAME}` : null);
+if (azureMode && (!configuredOrigin || new URL(configuredOrigin).protocol !== "https:")) {
+  throw new Error("Azure requiere un origen HTTPS para VamonosYa.");
+}
+const origins = new Set(configuredOrigin
+  ? [new URL(configuredOrigin).origin]
   : [`http://${host}:${port}`, `http://localhost:${port}`]);
 const allowedHosts = new Set([...origins].map((origin) => new URL(origin).host));
-const connectionString = process.env.VAMONOSYA_SQL ||
-  "Driver={ODBC Driver 18 for SQL Server};Server=.\\SQLEXPRESS;Database=VamonosYa;" +
-  "Trusted_Connection=Yes;Encrypt=Yes;TrustServerCertificate=Yes;";
-const pool = new sql.ConnectionPool({ connectionString, connectionTimeout: 5000, requestTimeout: 10000 });
-pool.on("error", (error) => console.error("SQL Server:", error.code));
 
 const contentTypes = {
   html: "text/html; charset=utf-8",
@@ -55,7 +55,8 @@ async function searchTrips(params, response) {
     return sendJson(response, 400, { error: "Revisa el origen, el destino, la fecha y los pasajeros." });
   }
 
-  const result = await pool.request()
+  const request = await databaseRequest();
+  const result = await request
     .input("OrigenId", sql.Int, origin)
     .input("DestinoId", sql.Int, destination)
     .input("Fecha", sql.Date, date)
@@ -77,11 +78,13 @@ async function searchTrips(params, response) {
 
 const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (request, response) => {
   try {
-    if (!allowedHosts.has(request.headers.host)) return sendJson(response, 403, { error: "Servidor no permitido." });
+    if (!allowedHosts.has(request.headers.host?.toLowerCase())) {
+      return sendJson(response, 403, { error: "Servidor no permitido." });
+    }
     const url = new URL(request.url, "http://localhost");
     const { pathname, searchParams } = url;
     if (pathname.startsWith("/api/cooperativas/")) {
-      const [status, data] = await cooperativeApi({ request, response, url, pool, origins });
+      const [status, data] = await cooperativeApi({ request, response, url, origins });
       return sendJson(response, status, data);
     }
     if (request.method !== "GET") {
@@ -89,7 +92,8 @@ const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, as
       return sendJson(response, 405, { error: "Método no permitido." });
     }
     if (pathname === "/api/destinos") {
-      const result = await pool.request().query(
+      const catalogRequest = await databaseRequest();
+      const result = await catalogRequest.query(
         "SELECT DestinoId AS id, Nombre AS nombre FROM dbo.Destinos WHERE Activo = 1 ORDER BY Nombre, DestinoId"
       );
       return sendJson(response, 200, result.recordset);
@@ -110,9 +114,4 @@ const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, as
   }
 });
 
-pool.connect().then(() => {
-  server.listen(port, host, () => console.log(`VamonosYa conectado a SQL Server en http://${host}:${port}`));
-}).catch((error) => {
-  console.error("No se pudo conectar a SQL Server:", error.message);
-  process.exitCode = 1;
-});
+server.listen(port, host, () => console.log(`VamonosYa disponible en ${[...origins][0]}`));

@@ -1,6 +1,6 @@
 const { createHash, randomBytes, scrypt, timingSafeEqual } = require("node:crypto");
 const { promisify } = require("node:util");
-const sql = require("mssql/msnodesqlv8");
+const { databaseRequest, sql } = require("./database.cjs");
 
 const deriveKey = promisify(scrypt);
 const scryptOptions = { N: 131072, r: 8, p: 1, maxmem: 160 * 1024 * 1024 };
@@ -65,7 +65,7 @@ function setSessionCookie(response, token, maxAge, secure) {
     `${cookieName}=${token}; Path=/api/cooperativas; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`);
 }
 
-async function register(pool, body) {
+async function register(body) {
   const email = emailAddress(body.correo);
   const legalName = cleanText(body.razonSocial, 180);
   const commercialName = cleanText(body.nombreComercial, 150);
@@ -79,7 +79,8 @@ async function register(pool, body) {
   const salt = randomBytes(16);
   const key = await deriveKey(body.contrasena, salt, 64, scryptOptions);
   try {
-    await pool.request()
+    const request = await databaseRequest();
+    await request
       .input("Codigo", sql.NVarChar(30), "COOP-" + randomBytes(12).toString("hex"))
       .input("RazonSocial", sql.NVarChar(180), legalName)
       .input("NombreComercial", sql.NVarChar(150), commercialName)
@@ -96,13 +97,14 @@ async function register(pool, body) {
   return [201, { estado: "Pendiente" }];
 }
 
-async function login(pool, body, oldHash, response, secure) {
+async function login(body, oldHash, response, secure) {
   const email = emailAddress(body.correo);
   if (!email || !validPassword(body.contrasena)) {
     return [401, { error: "El correo o la contraseña no son válidos." }];
   }
 
-  const { recordset: [user] } = await pool.request().input("Correo", sql.NVarChar(254), email).query(`
+  const loginRequest = await databaseRequest();
+  const { recordset: [user] } = await loginRequest.input("Correo", sql.NVarChar(254), email).query(`
     SELECT u.UsuarioId, u.PasswordHash
     FROM dbo.UsuariosCooperativa u
     JOIN dbo.Cooperativas c ON c.CooperativaId = u.CooperativaId
@@ -116,7 +118,8 @@ async function login(pool, body, oldHash, response, secure) {
   }
 
   const token = randomBytes(32).toString("hex");
-  await pool.request()
+  const sessionRequest = await databaseRequest();
+  await sessionRequest
     .input("TokenHash", sql.Char(64), hashToken(token))
     .input("OldHash", sql.Char(64), oldHash)
     .input("UsuarioId", sql.Int, user.UsuarioId)
@@ -131,9 +134,10 @@ async function login(pool, body, oldHash, response, secure) {
   return [200, { autenticado: true }];
 }
 
-async function ownTrips(pool, tokenHash, page) {
+async function ownTrips(tokenHash, page) {
   if (!tokenHash) return [401, { error: "Inicia sesión para ver tus viajes." }];
-  const session = await pool.request().input("TokenHash", sql.Char(64), tokenHash).query(`
+  const sessionRequest = await databaseRequest();
+  const session = await sessionRequest.input("TokenHash", sql.Char(64), tokenHash).query(`
     SELECT c.CooperativaId, c.NombreComercial AS nombre, c.Estado AS estado
     FROM dbo.SesionesCooperativa s
     JOIN dbo.UsuariosCooperativa u ON u.UsuarioId = s.UsuarioId
@@ -143,7 +147,8 @@ async function ownTrips(pool, tokenHash, page) {
   `);
   const company = session.recordset[0];
   if (!company) return [401, { error: "Inicia sesión para ver tus viajes." }];
-  const result = await pool.request()
+  const tripRequest = await databaseRequest();
+  const result = await tripRequest
     .input("CooperativaId", sql.Int, company.CooperativaId)
     .input("Offset", sql.Int, (page - 1) * pageSize)
     .input("Quantity", sql.Int, pageSize + 1)
@@ -163,7 +168,7 @@ async function ownTrips(pool, tokenHash, page) {
   }];
 }
 
-async function cooperativeApi({ request, response, url, pool, origins }) {
+async function cooperativeApi({ request, response, url, origins }) {
   const { pathname, searchParams } = url;
   const method = request.method;
   const origin = request.headers.origin;
@@ -174,13 +179,14 @@ async function cooperativeApi({ request, response, url, pool, origins }) {
     if (!Number.isInteger(page) || page < 1 || page > 1_000_000) {
       return [400, { error: "Página inválida." }];
     }
-    return ownTrips(pool, sessionHash(request), page);
+    return ownTrips(sessionHash(request), page);
   }
   const secure = [...origins].some((allowed) => allowed.startsWith("https:"));
   if (pathname === "/api/cooperativas/salir" && method === "POST") {
     const tokenHash = sessionHash(request);
     if (tokenHash) {
-      await pool.request().input("TokenHash", sql.Char(64), tokenHash)
+      const logoutRequest = await databaseRequest();
+      await logoutRequest.input("TokenHash", sql.Char(64), tokenHash)
         .query("DELETE dbo.SesionesCooperativa WHERE TokenHash = @TokenHash;");
     }
     setSessionCookie(response, "", 0, secure);
@@ -206,8 +212,8 @@ async function cooperativeApi({ request, response, url, pool, origins }) {
     const body = await readJson(request);
     if (!body) return [400, { error: "Los datos de la solicitud no son válidos." }];
     return registration
-      ? await register(pool, body)
-      : await login(pool, body, sessionHash(request), response, secure);
+      ? await register(body)
+      : await login(body, sessionHash(request), response, secure);
   } finally {
     authInProgress--;
   }
