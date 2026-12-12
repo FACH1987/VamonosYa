@@ -13,6 +13,10 @@ El esquema de Supabase/PostgreSQL está versionado en [`supabase`](./supabase/RE
 Incluye el catálogo de destinos, cooperativas, flota, rutas, horarios, viajes,
 Supabase Auth y políticas RLS para aislar los datos de cada cooperativa.
 
+Los pasajeros tienen acceso libre, sin registro, a la búsqueda y al listado de
+todos los viajes publicados por cooperativas activas. Solamente las cooperativas
+se registran e inician sesión mediante su correo y una contraseña.
+
 La interfaz usa `supabase-config.js` con la URL del proyecto y su publishable key.
 Esta clave es pública por diseño; el acceso real está limitado por las políticas
 RLS. Nunca agregues una secret key o la clave `service_role` al repositorio.

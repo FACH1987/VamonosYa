@@ -11,6 +11,9 @@
     "site_url": "http://127.0.0.1:3000",
     "additional_redirect_urls": ["https://vamonosya.gueguensedigital.com"],
     "enable_signup": true,
-    "minimum_password_length": 12
+    "minimum_password_length": 12,
+    "email": {
+      "enable_confirmations": true
+    }
   }
 }

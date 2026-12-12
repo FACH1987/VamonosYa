@@ -31,7 +31,7 @@
     <div class="topbar-right">
       <span class="tagline">La Terminal de Nicaragua en tu Celular</span>
       <button class="install-button" type="button" id="installButton">Instalar app</button>
-      <button class="account-button" type="button" id="accountButton">Iniciar sesión</button>
+      <button class="account-button" type="button" id="accountButton">Acceso cooperativas</button>
     </div>
   </header>
 
@@ -40,7 +40,7 @@
       <div class="hero-inner">
         <span class="eyebrow"><span class="eyebrow-dot"></span> Viajar por Nicaragua, ahora es más fácil</span>
         <h1>Tu próximo destino<br>está más cerca.</h1>
-        <p class="hero-copy">Encuentra tu ruta, compara horarios y prepárate para decir:<br>¡Vámonos ya!</p>
+        <p class="hero-copy">Consulta libremente viajes de todas las cooperativas, compara horarios<br>y prepárate para decir: ¡Vámonos ya!</p>
         <section class="destination-gallery" aria-label="Destinos de Nicaragua">
           <div class="destination-collage">
             <figure class="destination-photo">
@@ -121,6 +121,18 @@
       <p class="notice" id="searchNotice" role="status" aria-live="polite"></p>
       <ul class="trip-results" id="tripResults" aria-label="Viajes disponibles" hidden></ul>
     </form>
+
+    <section class="content public-trips" aria-labelledby="allTripsTitle">
+      <div class="section-heading">
+        <div>
+          <h2 id="allTripsTitle">Todos los viajes disponibles</h2>
+          <p>Consulta libre, sin registro, los viajes publicados por cooperativas activas</p>
+        </div>
+        <button class="account-button" type="button" id="refreshAllTrips">Actualizar</button>
+      </div>
+      <p class="notice visible" id="allTripsNotice" role="status" aria-live="polite">Cargando viajes…</p>
+      <ul class="trip-results all-trips-list" id="allTrips" aria-label="Todos los viajes publicados"></ul>
+    </section>
 
     <section class="content" aria-labelledby="popularTitle">
       <div class="section-heading">

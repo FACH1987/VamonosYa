@@ -2,6 +2,9 @@ const origin = document.querySelector("#origin");
 const destination = document.querySelector("#destination");
 const travelDate = document.querySelector("#travelDate");
 const notice = document.querySelector("#searchNotice");
+const allTrips = document.querySelector("#allTrips");
+const allTripsNotice = document.querySelector("#allTripsNotice");
+const refreshAllTrips = document.querySelector("#refreshAllTrips");
 const installButton = document.querySelector("#installButton");
 const supabaseConfig = window.VAMONOSYA_SUPABASE_CONFIG;
 const supabaseClient = window.supabase && supabaseConfig
@@ -225,14 +228,51 @@ function renderTrip(trip) {
     currency: trip.moneda.trim()
   }).format(trip.precio);
   title.textContent = `${tripTime.format(new Date(trip.salida))} · ${trip.cooperativa} · ${price}`;
-  details.textContent = `${trip.terminal_origen} → ${trip.terminal_destino} · ${trip.cupos_disponibles} cupos · ${trip.tipo_servicio}`;
+  const route = trip.origen && trip.destino
+    ? `${trip.origen} → ${trip.destino}`
+    : `${trip.terminal_origen} → ${trip.terminal_destino}`;
+  const terminals = trip.origen && trip.destino
+    ? ` · ${trip.terminal_origen} → ${trip.terminal_destino}`
+    : "";
+  details.textContent = `${route}${terminals} · ${trip.cupos_disponibles} cupos · ${trip.tipo_servicio}`;
   item.append(title, details);
   return item;
+}
+
+function showAllTripsNotice(message, error = false) {
+  allTripsNotice.textContent = message;
+  allTripsNotice.classList.add("visible");
+  allTripsNotice.classList.toggle("error", error);
+}
+
+async function loadAllTrips() {
+  refreshAllTrips.disabled = true;
+  showAllTripsNotice("Cargando viajes publicados…");
+  try {
+    const { data, error } = await requireSupabase().rpc("listar_viajes", {
+      fecha_desde: localToday,
+      limite: 100
+    });
+    if (error) throw error;
+    const trips = data ?? [];
+    allTrips.replaceChildren(...trips.map(renderTrip));
+    showAllTripsNotice(trips.length
+      ? `${trips.length} viaje${trips.length === 1 ? "" : "s"} disponible${trips.length === 1 ? "" : "s"} de todas las cooperativas activas.`
+      : "Aún no hay viajes publicados por cooperativas activas.");
+  } catch (error) {
+    console.error("No se pudo cargar la lista pública de viajes:", error.message);
+    allTrips.replaceChildren();
+    showAllTripsNotice("No se pudieron cargar los viajes. Inténtalo nuevamente.", true);
+  } finally {
+    refreshAllTrips.disabled = false;
+  }
 }
 
 loadDestinations().catch(() => {
   showSearchNotice("No se pudo cargar el catálogo de destinos. Inténtalo nuevamente.", true);
 });
+loadAllTrips();
+refreshAllTrips.addEventListener("click", loadAllTrips);
 
 document.querySelector("#swapButton").addEventListener("click", () => {
   const previousOrigin = origin.value;

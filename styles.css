@@ -273,6 +273,9 @@ h1 {
   margin: 0 auto;
   padding: 50px 24px 70px;
 }
+.public-trips { padding-bottom: 0; }
+.public-trips .section-heading { align-items: center; }
+.public-trips .notice { margin-top: 0; }
 .section-heading {
   display: flex;
   align-items: end;
@@ -362,6 +365,18 @@ h1 {
 }
 .trip-results strong, .trip-results span { display: block; }
 .trip-results span { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.all-trips-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.all-trips-list li {
+  padding: 16px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
 .search-button:disabled, .account-button:disabled { cursor: wait; opacity: .65; }
 
 .coop-dialog {
@@ -494,6 +509,8 @@ footer {
   .swap-button { width: 34px; height: 34px; margin-bottom: 8px; }
   .search-button { grid-column: 1 / -1; }
   .content { padding: 40px 18px 50px; }
+  .public-trips { padding-bottom: 0; }
+  .all-trips-list { grid-template-columns: 1fr; }
   .section-heading h2 { font-size: 20px; }
   .routes { grid-template-columns: 1fr; gap: 11px; }
   .route-card { padding: 16px; }

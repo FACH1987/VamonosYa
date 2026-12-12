@@ -38,7 +38,8 @@
     const message = error?.message ?? "No se pudo completar la operación.";
     if (/invalid login credentials/i.test(message)) return "El correo o la contraseña no son correctos.";
     if (/email not confirmed/i.test(message)) return "Confirma tu correo antes de iniciar sesión.";
-    if (/user already registered/i.test(message)) return "Ese correo ya tiene una cuenta.";
+    if (/user already registered|already been registered/i.test(message)) return "Ese correo ya tiene una cuenta.";
+    if (/duplicate key|unique constraint/i.test(message)) return "Ese correo o RUC ya está registrado.";
     if (/password/i.test(message) && /characters|length|short/i.test(message)) {
       return "La contraseña debe tener al menos 12 caracteres.";
     }
@@ -62,7 +63,7 @@
   function registrationPayload(form) {
     const values = Object.fromEntries(new FormData(form));
     return {
-      email: values.correo?.trim().toLowerCase(),
+      email: values.correo.trim().toLowerCase(),
       razon_social: values.razonSocial.trim(),
       nombre_comercial: values.nombreComercial.trim(),
       ruc: values.ruc.trim(),
@@ -158,7 +159,7 @@
     const { data: userData, error: userError } = await client.auth.getUser();
     if (userError) throw userError;
     const user = userData.user;
-    accountButton.textContent = user ? "Mi cooperativa" : "Iniciar sesión";
+    accountButton.textContent = user ? "Mi cooperativa" : "Acceso cooperativas";
     if (!user) {
       show("login", message);
       return;
@@ -200,7 +201,7 @@
     const { error } = await client.auth.signOut({ scope: "local" });
     if (error) throw error;
     cooperativeId = null;
-    accountButton.textContent = "Iniciar sesión";
+    accountButton.textContent = "Acceso cooperativas";
     show("login", "Sesión cerrada.");
   }
 
@@ -230,7 +231,7 @@
       const values = Object.fromEntries(new FormData(loginForm));
       setStatus("Iniciando sesión…");
       const { error } = await client.auth.signInWithPassword({
-        email: values.correo.trim(),
+        email: values.correo.trim().toLowerCase(),
         password: values.contrasena
       });
       if (error) throw error;
@@ -258,7 +259,6 @@
         }
       });
       if (error) throw error;
-
       registrationForm.reset();
       if (data.session) {
         await registerCooperative(payload);
@@ -302,12 +302,12 @@
 
   if (client) {
     client.auth.getUser().then(({ data }) => {
-      accountButton.textContent = data.user ? "Mi cooperativa" : "Iniciar sesión";
+      accountButton.textContent = data.user ? "Mi cooperativa" : "Acceso cooperativas";
     });
     client.auth.onAuthStateChange(() => {
       window.setTimeout(() => {
         client.auth.getUser().then(({ data }) => {
-          accountButton.textContent = data.user ? "Mi cooperativa" : "Iniciar sesión";
+          accountButton.textContent = data.user ? "Mi cooperativa" : "Acceso cooperativas";
           if (dialog.open && !busy) run(() => loadAccount());
         });
       }, 0);
