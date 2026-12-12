@@ -26,6 +26,12 @@
     status.classList.toggle("error", error);
   }
 
+  async function currentUser() {
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    return data.session?.user ?? null;
+  }
+
   function show(view, message = "", error = false) {
     loginForm.hidden = view !== "login";
     registrationForm.hidden = view !== "registration";
@@ -156,9 +162,7 @@
   }
 
   async function loadAccount(message = "") {
-    const { data: userData, error: userError } = await client.auth.getUser();
-    if (userError) throw userError;
-    const user = userData.user;
+    const user = await currentUser();
     accountButton.textContent = user ? "Mi cooperativa" : "Acceso cooperativas";
     if (!user) {
       show("login", message);
@@ -301,16 +305,16 @@
   });
 
   if (client) {
-    client.auth.getUser().then(({ data }) => {
-      accountButton.textContent = data.user ? "Mi cooperativa" : "Acceso cooperativas";
+    currentUser().then((user) => {
+      accountButton.textContent = user ? "Mi cooperativa" : "Acceso cooperativas";
+    }).catch((error) => {
+      console.error("No se pudo comprobar la sesión:", error.message);
     });
-    client.auth.onAuthStateChange(() => {
-      window.setTimeout(() => {
-        client.auth.getUser().then(({ data }) => {
-          accountButton.textContent = data.user ? "Mi cooperativa" : "Acceso cooperativas";
-          if (dialog.open && !busy) run(() => loadAccount());
-        });
-      }, 0);
+    client.auth.onAuthStateChange((_event, session) => {
+      accountButton.textContent = session?.user ? "Mi cooperativa" : "Acceso cooperativas";
+      if (dialog.open && !busy) {
+        window.setTimeout(() => run(() => loadAccount()), 0);
+      }
     });
   }
 })();
