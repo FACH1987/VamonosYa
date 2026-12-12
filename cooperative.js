@@ -1,137 +1,316 @@
 (() => {
+  const client = window.vamonosyaSupabase;
   const dialog = document.querySelector("#cooperativeDialog");
+  const accountButton = document.querySelector("#accountButton");
   const status = document.querySelector("#cooperativeStatus");
   const loginForm = document.querySelector("#cooperativeLogin");
   const registrationForm = document.querySelector("#cooperativeRegistration");
+  const setupForm = document.querySelector("#cooperativeSetup");
   const dashboard = document.querySelector("#cooperativeDashboard");
   const tripsList = document.querySelector("#cooperativeTrips");
   const previous = document.querySelector("#previousCooperativePage");
   const next = document.querySelector("#nextCooperativePage");
-  const logout = document.querySelector("#cooperativeLogout");
+  const pendingRegistrationKey = "vamonosya-pending-cooperative";
+  const pageSize = 20;
   const tripDate = new Intl.DateTimeFormat("es-NI", {
-    timeZone: "America/Managua", dateStyle: "medium", timeStyle: "short"
+    timeZone: "America/Managua",
+    dateStyle: "medium",
+    timeStyle: "short"
   });
   let page = 1;
+  let cooperativeId = null;
   let busy = false;
 
-  function show(view, message = "") {
-    loginForm.hidden = view !== "login";
-    registrationForm.hidden = view !== "registro";
-    dashboard.hidden = view !== "panel";
-    if (dashboard.hidden) tripsList.replaceChildren();
+  function setStatus(message = "", error = false) {
     status.textContent = message;
+    status.classList.toggle("error", error);
   }
 
-  async function accountRequest(path, data) {
-    const options = { cache: "no-store", credentials: "same-origin" };
-    if (data !== undefined) {
-      options.method = "POST";
-      options.headers = { "Content-Type": "application/json" };
-      options.body = JSON.stringify(data);
+  function show(view, message = "", error = false) {
+    loginForm.hidden = view !== "login";
+    registrationForm.hidden = view !== "registration";
+    setupForm.hidden = view !== "setup";
+    dashboard.hidden = view !== "dashboard";
+    setStatus(message, error);
+  }
+
+  function friendlyError(error) {
+    const message = error?.message ?? "No se pudo completar la operación.";
+    if (/invalid login credentials/i.test(message)) return "El correo o la contraseña no son correctos.";
+    if (/email not confirmed/i.test(message)) return "Confirma tu correo antes de iniciar sesión.";
+    if (/user already registered/i.test(message)) return "Ese correo ya tiene una cuenta.";
+    if (/password/i.test(message) && /characters|length|short/i.test(message)) {
+      return "La contraseña debe tener al menos 12 caracteres.";
     }
-    const response = await fetch(`./api/cooperativas/${path}`, options);
-    if (!response.headers.get("Content-Type")?.includes("application/json")) {
-      throw new Error("El servicio de cooperativas no está disponible.");
-    }
-    const body = await response.json();
-    if (!response.ok) {
-      const error = new Error(body.error);
-      error.status = response.status;
-      throw error;
-    }
-    return body;
+    if (error instanceof TypeError || /fetch/i.test(message)) return "No se pudo conectar con Supabase.";
+    return message;
   }
 
   function run(action, controls = []) {
-    if (busy) return;
+    if (busy) return Promise.resolve();
     busy = true;
-    for (const control of controls) control.disabled = true;
+    controls.forEach((control) => { control.disabled = true; });
     return action().catch((error) => {
-      status.textContent = error instanceof TypeError ? "No se pudo conectar al servidor." : error.message;
+      console.error("Error en la cuenta de cooperativa:", error.message);
+      setStatus(friendlyError(error), true);
     }).finally(() => {
       busy = false;
-      for (const control of controls) control.disabled = false;
+      controls.forEach((control) => { control.disabled = false; });
     });
   }
 
-  async function showTrips(requestedPage, opening = false) {
-    let result;
+  function registrationPayload(form) {
+    const values = Object.fromEntries(new FormData(form));
+    return {
+      email: values.correo?.trim().toLowerCase(),
+      razon_social: values.razonSocial.trim(),
+      nombre_comercial: values.nombreComercial.trim(),
+      ruc: values.ruc.trim(),
+      telefono: values.telefono.trim(),
+      nombre_responsable: values.nombreResponsable.trim()
+    };
+  }
+
+  async function registerCooperative(payload) {
+    const { error } = await client.rpc("registrar_cooperativa", {
+      razon_social: payload.razon_social,
+      nombre_comercial: payload.nombre_comercial,
+      ruc: payload.ruc || null,
+      telefono: payload.telefono,
+      nombre_responsable: payload.nombre_responsable
+    });
+    if (error) throw error;
+  }
+
+  function savePendingRegistration(payload) {
     try {
-      result = await accountRequest(`mis-viajes?pagina=${requestedPage}`);
+      localStorage.setItem(pendingRegistrationKey, JSON.stringify(payload));
+    } catch {
+      // La cuenta sigue creada; el usuario podrá completar la cooperativa al entrar.
+    }
+  }
+
+  function removePendingRegistration() {
+    try {
+      localStorage.removeItem(pendingRegistrationKey);
+    } catch {
+      // El almacenamiento puede estar bloqueado por el navegador.
+    }
+  }
+
+  async function completePendingRegistration(user) {
+    let pending;
+    try {
+      pending = JSON.parse(localStorage.getItem(pendingRegistrationKey));
+    } catch {
+      return;
+    }
+    if (!pending || pending.email !== user.email?.toLowerCase()) return;
+    try {
+      await registerCooperative(pending);
+      removePendingRegistration();
     } catch (error) {
-      if (error.status !== 401) throw error;
-      show("login", opening ? "" : "Inicia sesión para ver tus viajes.");
+      if (error.code === "23505") {
+        removePendingRegistration();
+        return;
+      }
+      throw error;
+    }
+  }
+
+  function renderOwnTrip(trip) {
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    const details = document.createElement("span");
+    const price = new Intl.NumberFormat("es-NI", {
+      style: "currency",
+      currency: trip.moneda.trim()
+    }).format(trip.precio);
+    title.textContent = `${tripDate.format(new Date(trip.salida))} · ${price}`;
+    details.textContent = `Llegada estimada ${tripDate.format(new Date(trip.llegada_estimada))} · ${trip.cupos_disponibles} cupos`;
+    item.append(title, details);
+    return item;
+  }
+
+  async function loadTrips(requestedPage) {
+    const first = (requestedPage - 1) * pageSize;
+    const { data, error, count } = await client
+      .from("viajes")
+      .select("id,salida,llegada_estimada,precio,moneda,cupos_disponibles", { count: "exact" })
+      .eq("cooperativa_id", cooperativeId)
+      .eq("estado", "publicado")
+      .order("salida", { ascending: false })
+      .range(first, first + pageSize - 1);
+    if (error) throw error;
+
+    page = requestedPage;
+    tripsList.replaceChildren(...(data ?? []).map(renderOwnTrip));
+    if (!data?.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "Todavía no hay viajes publicados.";
+      tripsList.append(empty);
+    }
+    previous.disabled = page === 1;
+    next.disabled = first + pageSize >= (count ?? 0);
+  }
+
+  async function loadAccount(message = "") {
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError) throw userError;
+    const user = userData.user;
+    accountButton.textContent = user ? "Mi cooperativa" : "Iniciar sesión";
+    if (!user) {
+      show("login", message);
       return;
     }
 
-    const { cooperativa, viajes, hayMas } = result;
-    page = requestedPage;
-    document.querySelector("#cooperativeName").textContent = cooperativa.nombre;
-    tripsList.replaceChildren(...viajes.map((trip) => {
-      const item = renderTrip({ ...trip, cooperativa: trip.ruta }, tripDate);
-      const arrival = document.createElement("span");
-      arrival.textContent = `Llegada estimada ${tripDate.format(new Date(trip.llegada))}`;
-      item.append(arrival);
-      return item;
-    }));
-    previous.disabled = page === 1;
-    next.disabled = !hayMas;
-    show("panel", cooperativa.estado === "Pendiente"
+    await completePendingRegistration(user);
+    const { data: profile, error: profileError } = await client
+      .from("perfiles_cooperativa")
+      .select("cooperativa_id,nombre_completo")
+      .eq("usuario_id", user.id)
+      .maybeSingle();
+    if (profileError) throw profileError;
+
+    if (!profile?.cooperativa_id) {
+      setupForm.elements.nombreResponsable.value = profile?.nombre_completo ?? "";
+      show("setup", "Tu cuenta está activa. Completa el registro de la cooperativa.");
+      return;
+    }
+
+    const { data: cooperative, error: cooperativeError } = await client
+      .from("cooperativas")
+      .select("id,nombre_comercial,estado")
+      .eq("id", profile.cooperativa_id)
+      .single();
+    if (cooperativeError) throw cooperativeError;
+
+    cooperativeId = cooperative.id;
+    document.querySelector("#cooperativeName").textContent = cooperative.nombre_comercial;
+    const state = document.querySelector("#cooperativeState");
+    state.textContent = cooperative.estado;
+    state.classList.toggle("active", cooperative.estado === "activa");
+    await loadTrips(1);
+    show("dashboard", cooperative.estado === "pendiente"
       ? "Tu cooperativa está pendiente de aprobación."
-      : viajes.length ? `Página ${page} de viajes publicados.` : "No hay viajes publicados en esta página.");
+      : message);
   }
 
-  document.querySelector("#accountButton").addEventListener("click", () => {
-    if (busy) return;
-    show("cargando", "Comprobando la sesión…");
+  async function logout() {
+    const { error } = await client.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    cooperativeId = null;
+    accountButton.textContent = "Iniciar sesión";
+    show("login", "Sesión cerrada.");
+  }
+
+  accountButton.addEventListener("click", () => {
     dialog.showModal();
-    run(() => showTrips(1, true));
+    if (!client) {
+      show("login", "No se pudo cargar la conexión con Supabase.", true);
+      loginForm.hidden = true;
+      return;
+    }
+    show("loading", "Comprobando tu cuenta…");
+    run(() => loadAccount());
   });
+
   document.querySelector("#closeCooperative").addEventListener("click", () => dialog.close());
   document.querySelector("#showCooperativeRegistration").addEventListener("click", () => {
-    if (!busy) show("registro");
+    if (!busy) show("registration");
   });
   document.querySelector("#showCooperativeLogin").addEventListener("click", () => {
     if (!busy) show("login");
   });
-  dialog.addEventListener("close", () => {
-    loginForm.elements.contrasena.value = "";
-    registrationForm.elements.contrasena.value = "";
-    registrationForm.elements.confirmacion.value = "";
-    tripsList.replaceChildren();
-  });
 
   loginForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(loginForm));
+    const submitter = event.submitter ?? loginForm.querySelector("[type=submit]");
     run(async () => {
-      status.textContent = "Iniciando sesión…";
-      await accountRequest("login", data);
-      loginForm.reset();
-      await showTrips(1);
-    }, [event.submitter ?? loginForm.querySelector("[type=submit]")]);
+      const values = Object.fromEntries(new FormData(loginForm));
+      setStatus("Iniciando sesión…");
+      const { error } = await client.auth.signInWithPassword({
+        email: values.correo.trim(),
+        password: values.contrasena
+      });
+      if (error) throw error;
+      loginForm.elements.contrasena.value = "";
+      await loadAccount("Sesión iniciada.");
+    }, [submitter]);
   });
 
   registrationForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    const { confirmacion, ...data } = Object.fromEntries(new FormData(registrationForm));
-    if (data.contrasena !== confirmacion) {
-      status.textContent = "Las contraseñas no coinciden.";
-      return;
-    }
+    const submitter = event.submitter ?? registrationForm.querySelector("[type=submit]");
     run(async () => {
-      status.textContent = "Creando tu cuenta…";
-      await accountRequest("registro", data);
+      const values = Object.fromEntries(new FormData(registrationForm));
+      if (values.contrasena !== values.confirmacion) {
+        throw new Error("Las contraseñas no coinciden.");
+      }
+      const payload = registrationPayload(registrationForm);
+      setStatus("Creando tu cuenta…");
+      const { data, error } = await client.auth.signUp({
+        email: payload.email,
+        password: values.contrasena,
+        options: {
+          data: { nombre_completo: payload.nombre_responsable },
+          emailRedirectTo: new URL("./", window.location.href).href
+        }
+      });
+      if (error) throw error;
+
       registrationForm.reset();
-      loginForm.elements.correo.value = data.correo;
-      show("login", "Cuenta creada. Ya puedes iniciar sesión. Tu cooperativa queda pendiente de aprobación.");
-    }, [event.submitter ?? registrationForm.querySelector("[type=submit]")]);
+      if (data.session) {
+        await registerCooperative(payload);
+        removePendingRegistration();
+        await loadAccount("Cuenta y cooperativa creadas correctamente.");
+      } else {
+        savePendingRegistration(payload);
+        loginForm.elements.correo.value = payload.email;
+        show("login", "Revisa tu correo y confirma la cuenta. Después vuelve para iniciar sesión.");
+      }
+    }, [submitter]);
   });
 
-  previous.addEventListener("click", () => run(() => showTrips(page - 1)));
-  next.addEventListener("click", () => run(() => showTrips(page + 1)));
-  logout.addEventListener("click", () => run(async () => {
-    await accountRequest("salir", {});
-    show("login", "Sesión cerrada.");
-  }, [logout]));
+  setupForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const submitter = event.submitter ?? setupForm.querySelector("[type=submit]");
+    run(async () => {
+      const values = Object.fromEntries(new FormData(setupForm));
+      await registerCooperative({
+        razon_social: values.razonSocial.trim(),
+        nombre_comercial: values.nombreComercial.trim(),
+        ruc: values.ruc.trim(),
+        telefono: values.telefono.trim(),
+        nombre_responsable: values.nombreResponsable.trim()
+      });
+      setupForm.reset();
+      await loadAccount("Cooperativa registrada correctamente.");
+    }, [submitter]);
+  });
+
+  previous.addEventListener("click", () => run(() => loadTrips(page - 1)));
+  next.addEventListener("click", () => run(() => loadTrips(page + 1)));
+  document.querySelector("#cooperativeLogout").addEventListener("click", () => run(logout));
+  document.querySelector("#setupLogout").addEventListener("click", () => run(logout));
+
+  dialog.addEventListener("close", () => {
+    loginForm.elements.contrasena.value = "";
+    registrationForm.elements.contrasena.value = "";
+    registrationForm.elements.confirmacion.value = "";
+  });
+
+  if (client) {
+    client.auth.getUser().then(({ data }) => {
+      accountButton.textContent = data.user ? "Mi cooperativa" : "Iniciar sesión";
+    });
+    client.auth.onAuthStateChange(() => {
+      window.setTimeout(() => {
+        client.auth.getUser().then(({ data }) => {
+          accountButton.textContent = data.user ? "Mi cooperativa" : "Iniciar sesión";
+          if (dialog.open && !busy) run(() => loadAccount());
+        });
+      }, 0);
+    });
+  }
 })();

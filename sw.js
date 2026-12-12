@@ -1,8 +1,9 @@
-const CACHE_NAME = "vamonosya-shell-v4";
+const CACHE_NAME = "vamonosya-shell-v7";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
+  "./supabase-config.js",
   "./script.js",
   "./cooperative.js",
   "./manifest.webmanifest",
@@ -34,9 +35,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
-  const apiPath = new URL("./api/", self.registration.scope).pathname;
-  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith(apiPath)) {
+  if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) {
     return;
   }
 

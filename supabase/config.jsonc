@@ -1,0 +1,16 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "vamonosya",
+  "db": {
+    "seed": {
+      "enabled": true,
+      "sql_paths": ["./seed.sql"]
+    }
+  },
+  "auth": {
+    "site_url": "http://127.0.0.1:3000",
+    "additional_redirect_urls": ["https://vamonosya.gueguensedigital.com"],
+    "enable_signup": true,
+    "minimum_password_length": 12
+  }
+}

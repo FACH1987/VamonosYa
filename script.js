@@ -3,6 +3,13 @@ const destination = document.querySelector("#destination");
 const travelDate = document.querySelector("#travelDate");
 const notice = document.querySelector("#searchNotice");
 const installButton = document.querySelector("#installButton");
+const supabaseConfig = window.VAMONOSYA_SUPABASE_CONFIG;
+const supabaseClient = window.supabase && supabaseConfig
+  ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.publishableKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    })
+  : null;
+window.vamonosyaSupabase = supabaseClient;
 let installPrompt = null;
 
 document.querySelector("#currentYear").textContent = new Date().getFullYear();
@@ -167,44 +174,65 @@ const tripSearch = document.querySelector("#tripSearch");
 const searchButton = tripSearch.querySelector(".search-button");
 const tripResults = document.querySelector("#tripResults");
 const tripTime = new Intl.DateTimeFormat("es-NI", {
-  timeZone: "America/Managua", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  timeZone: "America/Managua",
+  dateStyle: "medium",
+  timeStyle: "short"
 });
 let catalogRequest;
 
-async function fetchApi(path) {
-  const response = await fetch(`./api/${path}`, { cache: "no-store" });
-  if (!response.ok) throw new Error("La consulta no se pudo completar.");
-  return response.json();
+function showSearchNotice(message, error = false) {
+  notice.textContent = message;
+  notice.classList.add("visible");
+  notice.classList.toggle("error", error);
+}
+
+function requireSupabase() {
+  if (!supabaseClient) throw new Error("No se pudo cargar la conexión con Supabase.");
+  return supabaseClient;
 }
 
 function loadDestinations() {
-  catalogRequest ??= fetchApi("destinos").then((destinations) => {
-    for (const field of [origin, destination]) {
-      const previous = field.selectedOptions[0];
-      const options = destinations.map(({ nombre, id }) => new Option(nombre, id));
-      field.replaceChildren(...options);
-      const match = options.find((option) => option.value === previous?.value || option.text === previous?.text);
-      if (match) field.value = match.value;
-    }
-  }).catch((error) => {
-    catalogRequest = null;
-    throw error;
-  });
+  catalogRequest ??= requireSupabase()
+    .from("destinos")
+    .select("id,nombre")
+    .eq("activo", true)
+    .order("nombre")
+    .then(({ data, error }) => {
+      if (error) throw error;
+      if (!data?.length) throw new Error("El catálogo de destinos está vacío.");
+
+      for (const field of [origin, destination]) {
+        const previousText = field.selectedOptions[0]?.text;
+        const options = data.map(({ id, nombre }) => new Option(nombre, String(id)));
+        field.replaceChildren(...options);
+        const previous = options.find((option) => option.text === previousText);
+        if (previous) field.value = previous.value;
+      }
+    })
+    .catch((error) => {
+      catalogRequest = null;
+      throw error;
+    });
   return catalogRequest;
 }
 
-function renderTrip(trip, departureFormat = tripTime) {
+function renderTrip(trip) {
   const item = document.createElement("li");
   const title = document.createElement("strong");
   const details = document.createElement("span");
-  const price = new Intl.NumberFormat("es-NI", { style: "currency", currency: trip.moneda }).format(trip.precio);
-  title.textContent = `${departureFormat.format(new Date(trip.salida))} · ${trip.cooperativa} · ${price} por persona`;
-  details.textContent = `${trip.terminalOrigen} → ${trip.terminalDestino} · ${trip.cupos} cupos`;
+  const price = new Intl.NumberFormat("es-NI", {
+    style: "currency",
+    currency: trip.moneda.trim()
+  }).format(trip.precio);
+  title.textContent = `${tripTime.format(new Date(trip.salida))} · ${trip.cooperativa} · ${price}`;
+  details.textContent = `${trip.terminal_origen} → ${trip.terminal_destino} · ${trip.cupos_disponibles} cupos · ${trip.tipo_servicio}`;
   item.append(title, details);
   return item;
 }
 
-loadDestinations().catch(() => {});
+loadDestinations().catch(() => {
+  showSearchNotice("No se pudo cargar el catálogo de destinos. Inténtalo nuevamente.", true);
+});
 
 document.querySelector("#swapButton").addEventListener("click", () => {
   const previousOrigin = origin.value;
@@ -216,35 +244,34 @@ tripSearch.addEventListener("submit", async (event) => {
   event.preventDefault();
   tripResults.replaceChildren();
   tripResults.hidden = true;
+
+  if (origin.value === destination.value) {
+    showSearchNotice("Elige ciudades diferentes para encontrar tu viaje.", true);
+    return;
+  }
+
   const from = origin.selectedOptions[0]?.text;
   const to = destination.selectedOptions[0]?.text;
-  const date = travelDate.value;
-  const passengers = document.querySelector("#passengers").value;
-  notice.classList.add("visible");
-
   searchButton.disabled = true;
-  notice.textContent = `Buscando viajes de ${from} a ${to}…`;
+  showSearchNotice(`Buscando viajes de ${from} a ${to}…`);
   try {
     await loadDestinations();
-    const originId = origin.value;
-    const destinationId = destination.value;
-    if (!originId || !destinationId || origin.selectedOptions[0].text !== from || destination.selectedOptions[0].text !== to) {
-      notice.textContent = "Selecciona dos destinos del catálogo.";
-      return;
-    }
-    if (originId === destinationId) {
-      notice.textContent = "Elige ciudades diferentes para encontrar tu viaje.";
-      return;
-    }
-    const query = new URLSearchParams({ origenId: originId, destinoId: destinationId, fecha: date, pasajeros: passengers });
-    const trips = await fetchApi(`viajes?${query}`);
+    const { data, error } = await requireSupabase().rpc("buscar_viajes", {
+      origen_id: Number(origin.value),
+      destino_id: Number(destination.value),
+      fecha: travelDate.value,
+      pasajeros: Number(document.querySelector("#passengers").value)
+    });
+    if (error) throw error;
+    const trips = data ?? [];
     tripResults.replaceChildren(...trips.map(renderTrip));
     tripResults.hidden = trips.length === 0;
-    notice.textContent = trips.length
-      ? `Resultado para ${from} → ${to} (${date}).`
-      : `No hay viajes disponibles de ${from} a ${to} para esa fecha y cantidad de pasajeros.`;
-  } catch {
-    notice.textContent = "El buscador no pudo conectarse al servicio de viajes. Inténtalo de nuevo.";
+    showSearchNotice(trips.length
+      ? `${trips.length} viaje${trips.length === 1 ? "" : "s"} disponible${trips.length === 1 ? "" : "s"} de ${from} a ${to}.`
+      : `No hay viajes publicados de ${from} a ${to} para esa fecha.`);
+  } catch (error) {
+    console.error("No se pudo buscar viajes:", error.message);
+    showSearchNotice("No se pudo consultar los viajes. Inténtalo nuevamente.", true);
   } finally {
     searchButton.disabled = false;
   }
