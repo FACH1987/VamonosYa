@@ -160,13 +160,27 @@ function detailRow(term, description) {
 }
 
 async function drawQr(url) {
-  if (!window.QRCode?.toCanvas) throw new Error("No se pudo cargar el generador QR.");
-  await window.QRCode.toCanvas(ticketQr, url, {
+  if (typeof window.QRCode !== "function") throw new Error("No se pudo cargar el generador QR.");
+  const holder = document.createElement("div");
+  new window.QRCode(holder, {
+    text: url,
     width: 220,
-    margin: 1,
-    color: { dark: "#101b38", light: "#ffffff" },
-    errorCorrectionLevel: "M"
+    height: 220,
+    colorDark: "#101b38",
+    colorLight: "#ffffff",
+    correctLevel: window.QRCode.CorrectLevel.M
   });
+  const generated = holder.querySelector("canvas, img");
+  if (!generated) throw new Error("No se pudo generar el código QR.");
+  if (generated instanceof HTMLImageElement && !generated.complete) {
+    await new Promise((resolve, reject) => {
+      generated.addEventListener("load", resolve, { once: true });
+      generated.addEventListener("error", reject, { once: true });
+    });
+  }
+  const context = ticketQr.getContext("2d");
+  context.clearRect(0, 0, ticketQr.width, ticketQr.height);
+  context.drawImage(generated, 0, 0, ticketQr.width, ticketQr.height);
 }
 
 async function renderTicket(ticket, verificationOnly = false) {
