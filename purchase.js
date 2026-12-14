@@ -130,8 +130,7 @@ purchaseForm.addEventListener("submit", async (event) => {
         moneda_pago: purchaseForm.elements.monedaPago.value,
         direccion: purchaseForm.elements.direccion.value.trim(),
         ciudad: purchaseForm.elements.ciudad.value.trim(),
-        departamento: purchaseForm.elements.departamento.value,
-        codigo_postal: purchaseForm.elements.codigoPostal.value.trim()
+        departamento: purchaseForm.elements.departamento.value
       }
     });
     if (error) throw error;

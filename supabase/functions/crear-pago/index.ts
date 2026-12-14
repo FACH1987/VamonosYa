@@ -37,6 +37,7 @@ Deno.serve(async (request) => {
     const phone = String(input.telefono ?? "").trim();
     const email = String(input.correo ?? "").trim().toLowerCase();
     const currency = String(input.moneda_pago ?? "").toUpperCase();
+    const billingPostalCode = "00000";
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
       throw new Error("La cantidad de pasajeros no es válida.");
     }
@@ -58,7 +59,7 @@ Deno.serve(async (request) => {
       p_direccion: String(input.direccion ?? "").trim(),
       p_ciudad: String(input.ciudad ?? "").trim(),
       p_departamento: String(input.departamento ?? "").trim(),
-      p_codigo_postal: String(input.codigo_postal ?? "").trim(),
+      p_codigo_postal: billingPostalCode,
     });
     reservation = reservations[0];
     if (!reservation) throw new Error("No se pudo crear la reserva.");
@@ -87,7 +88,7 @@ Deno.serve(async (request) => {
         billToAddress2: String(input.ciudad ?? "").trim(),
         billToCity: String(input.ciudad ?? "").trim(),
         billToState: String(input.departamento ?? "").trim(),
-        billToZipPostCode: String(input.codigo_postal ?? "").trim(),
+        billToZipPostCode: billingPostalCode,
         billToCountry: "NI",
         billToTelephone: phone,
         billToEmail: email,
