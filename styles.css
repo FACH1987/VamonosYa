@@ -123,27 +123,6 @@ h1 {
   font-size: 16px;
   line-height: 1.65;
 }
-.hero-purchase-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 47px;
-  margin-top: 20px;
-  padding: 0 24px;
-  color: var(--blue);
-  background: white;
-  border: 1px solid rgba(255,255,255,.7);
-  border-radius: 999px;
-  box-shadow: 0 10px 24px rgba(8,24,76,.2);
-  font-size: 14px;
-  font-weight: 850;
-  text-decoration: none;
-  transition: transform .2s, box-shadow .2s;
-}
-.hero-purchase-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 29px rgba(8,24,76,.26);
-}
 .destination-gallery {
   max-width: 760px;
   margin: 25px auto 0;
