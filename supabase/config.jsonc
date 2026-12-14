@@ -15,5 +15,13 @@
     "email": {
       "enable_confirmations": true
     }
+  },
+  "functions": {
+    "crear-pago": {
+      "verify_jwt": false
+    },
+    "retorno-pago": {
+      "verify_jwt": false
+    }
   }
 }

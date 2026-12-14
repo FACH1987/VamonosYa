@@ -365,6 +365,18 @@ h1 {
 }
 .trip-results strong, .trip-results span { display: block; }
 .trip-results span { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.buy-ticket-button {
+  margin-top: 12px;
+  padding: 9px 13px;
+  color: white;
+  background: var(--blue);
+  border: 0;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.buy-ticket-button:hover { background: var(--blue-dark); }
+.buy-ticket-button:disabled { cursor: not-allowed; opacity: .55; }
 .all-trips-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -390,6 +402,118 @@ h1 {
   background: white;
   box-shadow: 0 24px 70px rgba(12, 25, 60, .24);
 }
+.purchase-dialog, .ticket-dialog {
+  width: min(650px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  padding: 0;
+  overflow: auto;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #dbe4ff;
+  border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(12, 25, 60, .24);
+}
+.purchase-dialog::backdrop, .ticket-dialog::backdrop {
+  background: rgb(12 25 60 / 60%);
+  backdrop-filter: blur(3px);
+}
+.purchase-trip-summary {
+  display: grid;
+  gap: 5px;
+  margin: 18px 22px 0;
+  padding: 14px;
+  color: var(--ink);
+  background: var(--blue-soft);
+  border-radius: 11px;
+}
+.purchase-trip-summary strong { font-size: 16px; }
+.purchase-trip-summary span { color: var(--muted); font-size: 12px; }
+.purchase-form { display: grid; gap: 16px; padding: 18px 22px 24px; }
+.form-grid { display: grid; gap: 12px; }
+.form-grid.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-grid .full-width { grid-column: 1 / -1; }
+.purchase-form label { display: grid; gap: 6px; font-size: .84rem; font-weight: 700; }
+.purchase-form input, .purchase-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #cfd8eb;
+  border-radius: 9px;
+  outline: none;
+}
+.purchase-form input:focus, .purchase-form select:focus {
+  border-color: #91aaff;
+  box-shadow: 0 0 0 3px #edf2ff;
+}
+.billing-fields {
+  margin: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.billing-fields legend { padding: 0 7px; color: var(--muted); font-size: 12px; font-weight: 750; }
+.purchase-total {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 15px;
+  background: #f4f7ff;
+  border-radius: 11px;
+}
+.purchase-total span { font-size: 13px; font-weight: 700; }
+.purchase-total strong { color: var(--blue); font-size: 21px; }
+.purchase-total small { grid-column: 1 / -1; color: var(--muted); }
+.payment-note { margin: -5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.purchase-form > .search-button { width: 100%; }
+
+.ticket-dialog { width: min(560px, calc(100% - 28px)); }
+.ticket-card {
+  position: relative;
+  margin: 22px;
+  padding: 25px;
+  overflow: hidden;
+  color: var(--ink);
+  background: white;
+  border: 2px solid #dbe4ff;
+  border-radius: 18px;
+}
+.ticket-card::before {
+  position: absolute;
+  width: 230px;
+  height: 230px;
+  top: -150px;
+  right: -100px;
+  background: var(--blue-soft);
+  border-radius: 50%;
+  content: "";
+}
+.ticket-brand { position: relative; color: var(--ink); font-size: 23px; font-weight: 900; }
+.ticket-brand span { color: var(--blue); }
+.ticket-validity {
+  position: relative;
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 9px;
+  color: #155e3a;
+  background: #dff7e8;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+.ticket-validity.invalid { color: #9f1d2d; background: #fff0f1; }
+.ticket-card h3 { margin: 20px 0; font-size: 25px; }
+.ticket-details { display: grid; grid-template-columns: 120px 1fr; gap: 8px 13px; margin: 0; }
+.ticket-details dt { color: var(--muted); font-size: 12px; }
+.ticket-details dd { margin: 0; font-size: 13px; font-weight: 750; }
+#ticketQr { width: 190px; height: 190px; display: block; margin: 24px auto 10px; }
+.ticket-number { display: block; text-align: center; letter-spacing: 1px; }
+.ticket-card > small { display: block; margin-top: 9px; color: var(--muted); text-align: center; line-height: 1.4; }
+.ticket-actions { display: flex; flex-wrap: wrap; gap: 9px; padding: 0 22px 22px; }
+.ticket-actions button { flex: 1 1 145px; min-height: 44px; }
 .coop-dialog::backdrop { background: rgb(12 25 60 / 60%); backdrop-filter: blur(3px); }
 .coop-heading {
   position: sticky;
@@ -517,6 +641,25 @@ footer {
   .route-card { padding: 16px; }
   .route-name { margin: 12px 0; }
   .trust-row { gap: 13px 20px; }
+  .form-grid.two-columns { grid-template-columns: 1fr; }
+  .form-grid .full-width { grid-column: auto; }
+  .ticket-details { grid-template-columns: 95px 1fr; }
+  .ticket-card { margin: 14px; padding: 19px; }
+}
+
+@media print {
+  body > * { display: none !important; }
+  .ticket-dialog[open] {
+    position: static;
+    width: 100%;
+    max-height: none;
+    display: block !important;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+  .ticket-dialog .no-print, .ticket-dialog .coop-status { display: none !important; }
+  .ticket-card { width: 520px; margin: 20px auto; break-inside: avoid; }
 }
 
 @media (prefers-reduced-motion: reduce) {

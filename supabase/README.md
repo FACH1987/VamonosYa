@@ -16,6 +16,8 @@ no se almacenan contraseñas ni sesiones en tablas propias.
   cooperativas mediante correo y contraseña.
 - `migrations/20261214000000_cooperative_required_documents.sql`: RUC,
   departamento y documentos municipales obligatorios en Storage privado.
+- `migrations/20261214000001_ticket_sales.sql`: reservas atómicas, pagos,
+  boletos QR, verificación pública y estados de entrega por correo.
 - `seed.sql`: cooperativa y viajes ficticios para los próximos 14 días. Se usa
   únicamente en desarrollo.
 
@@ -88,3 +90,43 @@ Funciones RPC disponibles:
 La aprobación de cooperativas (`estado = 'activa'`) es administrativa y debe
 realizarse desde un entorno seguro, por ejemplo Supabase Studio o un backend con
 secret key. RLS impide que una cooperativa apruebe su propia cuenta.
+
+## Pagos y correo de boletos
+
+Las Edge Functions `crear-pago` y `retorno-pago` integran la Hosted Payment Page
+de Tilopay. `retorno-pago` vuelve a consultar la transacción en el servidor antes
+de emitir el boleto; nunca confía solamente en los parámetros del navegador o
+del webhook.
+
+Configura los secretos directamente en Supabase, nunca en GitHub ni en archivos
+del sitio:
+
+```powershell
+supabase secrets set SITE_URL=https://vamonosya.gueguensedigital.com
+supabase secrets set TILOPAY_API_USER=... TILOPAY_API_PASSWORD=... TILOPAY_API_KEY=...
+supabase secrets set TILOPAY_MERCHANT_ID=...
+supabase secrets set RESEND_API_KEY=... TICKET_EMAIL_FROM="VamonosYa <boletos@tudominio.com>"
+```
+
+Despliega las funciones. La función de retorno acepta solicitudes directas de
+Tilopay, por lo que se publica sin verificación JWT; ella no confía en esos datos
+y confirma siempre mediante `/api/v1/consult`.
+
+```powershell
+supabase functions deploy crear-pago --no-verify-jwt
+supabase functions deploy retorno-pago --no-verify-jwt
+```
+
+La migración deja `pagos_habilitados = false`. Después de configurar Tilopay y
+probar una tarjeta del entorno TEST, habilita el checkout desde SQL Editor:
+
+```sql
+update public.configuracion_pagos
+set pagos_habilitados = true,
+    actualizado_en = now()
+where id = true;
+```
+
+El tipo de cambio se guarda como una instantánea en cada compra. Actualiza
+`tipo_cambio_nio_usd` cuando cambie el tipo oficial aplicable, antes de habilitar
+ventas con la nueva tasa.

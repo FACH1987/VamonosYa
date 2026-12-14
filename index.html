@@ -272,6 +272,127 @@
     </section>
   </dialog>
 
+  <dialog class="purchase-dialog" id="purchaseDialog" aria-labelledby="purchaseTitle">
+    <header class="coop-heading">
+      <div>
+        <span class="coop-kicker">COMPRA SEGURA</span>
+        <h2 id="purchaseTitle">Compra tu boleto</h2>
+      </div>
+      <button class="dialog-close" type="button" id="closePurchase" aria-label="Cerrar">×</button>
+    </header>
+    <div class="purchase-trip-summary" id="purchaseTripSummary"></div>
+    <p class="coop-status" id="purchaseStatus" role="status" aria-live="polite"></p>
+    <form class="purchase-form" id="purchaseForm">
+      <div class="form-grid two-columns">
+        <label class="full-width">Nombre completo
+          <input name="nombreCompleto" autocomplete="name" maxlength="180" required>
+        </label>
+        <label class="full-width">Correo para recibir el boleto
+          <input name="correo" type="email" autocomplete="email" maxlength="254" required>
+        </label>
+        <label>Código de país
+          <select name="codigoPais" required>
+            <option value="+505" selected>Nicaragua (+505)</option>
+            <option value="+1">Estados Unidos/Canadá (+1)</option>
+            <option value="+506">Costa Rica (+506)</option>
+            <option value="+502">Guatemala (+502)</option>
+            <option value="+503">El Salvador (+503)</option>
+            <option value="+504">Honduras (+504)</option>
+            <option value="+52">México (+52)</option>
+            <option value="+34">España (+34)</option>
+          </select>
+        </label>
+        <label>Número de teléfono
+          <input name="telefono" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="15" pattern="[0-9]{7,15}" required>
+        </label>
+        <label>Cantidad de pasajeros
+          <select name="cantidad" required>
+            <option value="1">1 pasajero</option>
+            <option value="2">2 pasajeros</option>
+            <option value="3">3 pasajeros</option>
+            <option value="4">4 pasajeros</option>
+            <option value="5">5 pasajeros</option>
+            <option value="6">6 pasajeros</option>
+            <option value="7">7 pasajeros</option>
+            <option value="8">8 pasajeros</option>
+            <option value="9">9 pasajeros</option>
+            <option value="10">10 pasajeros</option>
+          </select>
+        </label>
+        <label>Moneda de pago
+          <select name="monedaPago" required>
+            <option value="NIO">Córdobas (NIO)</option>
+            <option value="USD">Dólares (USD)</option>
+          </select>
+        </label>
+      </div>
+      <fieldset class="billing-fields">
+        <legend>Datos de facturación requeridos por el procesador</legend>
+        <div class="form-grid two-columns">
+          <label class="full-width">Dirección
+            <input name="direccion" autocomplete="street-address" maxlength="250" required>
+          </label>
+          <label>Ciudad o municipio
+            <input name="ciudad" autocomplete="address-level2" maxlength="100" required>
+          </label>
+          <label>Departamento
+            <select name="departamento" autocomplete="address-level1" required>
+              <option value="">Selecciona</option>
+              <option value="NI-BO">Boaco</option>
+              <option value="NI-CA">Carazo</option>
+              <option value="NI-CI">Chinandega</option>
+              <option value="NI-CO">Chontales</option>
+              <option value="NI-ES">Estelí</option>
+              <option value="NI-GR">Granada</option>
+              <option value="NI-JI">Jinotega</option>
+              <option value="NI-LE">León</option>
+              <option value="NI-MD">Madriz</option>
+              <option value="NI-MN">Managua</option>
+              <option value="NI-MS">Masaya</option>
+              <option value="NI-MT">Matagalpa</option>
+              <option value="NI-NS">Nueva Segovia</option>
+              <option value="NI-SJ">Río San Juan</option>
+              <option value="NI-RI">Rivas</option>
+              <option value="NI-AN">Costa Caribe Norte</option>
+              <option value="NI-AS">Costa Caribe Sur</option>
+            </select>
+          </label>
+          <label>Código postal
+            <input name="codigoPostal" inputmode="numeric" autocomplete="postal-code" maxlength="20" required>
+          </label>
+        </div>
+      </fieldset>
+      <div class="purchase-total" id="purchaseTotal" aria-live="polite"></div>
+      <p class="payment-note">La tarjeta se ingresará en la página segura de Tilopay. VamonosYa no almacena los datos de tu tarjeta.</p>
+      <button class="search-button" id="startPayment" type="submit">Continuar al pago seguro</button>
+    </form>
+  </dialog>
+
+  <dialog class="ticket-dialog" id="ticketDialog" aria-labelledby="ticketTitle">
+    <header class="coop-heading no-print">
+      <div>
+        <span class="coop-kicker">BOLETO DIGITAL</span>
+        <h2 id="ticketTitle">Tu viaje está listo</h2>
+      </div>
+      <button class="dialog-close" type="button" id="closeTicket" aria-label="Cerrar">×</button>
+    </header>
+    <article class="ticket-card" id="ticketCard">
+      <div class="ticket-brand">Vamonos<span>Ya</span></div>
+      <div class="ticket-validity" id="ticketValidity">Boleto válido</div>
+      <h3 id="ticketRoute"></h3>
+      <dl class="ticket-details" id="ticketDetails"></dl>
+      <canvas id="ticketQr" width="220" height="220" aria-label="Código QR de verificación"></canvas>
+      <strong class="ticket-number" id="ticketNumber"></strong>
+      <small>Presenta este código al abordar. La cooperativa puede verificarlo en línea.</small>
+    </article>
+    <p class="coop-status" id="ticketStatus" role="status" aria-live="polite"></p>
+    <div class="ticket-actions no-print">
+      <button class="search-button" type="button" id="downloadTicket">Descargar PNG</button>
+      <button class="account-button" type="button" id="printTicket">Guardar como PDF / imprimir</button>
+      <button class="account-button" type="button" id="shareTicket">Compartir</button>
+    </div>
+  </dialog>
+
   <footer>© <span id="currentYear"></span> VamonosYa · La Terminal de Nicaragua en tu Celular</footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"
@@ -280,5 +401,7 @@
   <script src="supabase-config.js" defer></script>
   <script src="script.js" defer></script>
   <script src="cooperative.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/lib/browser.min.js" defer></script>
+  <script src="purchase.js" defer></script>
 </body>
 </html>

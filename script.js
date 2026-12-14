@@ -223,6 +223,7 @@ function renderTrip(trip) {
   const item = document.createElement("li");
   const title = document.createElement("strong");
   const details = document.createElement("span");
+  const buyButton = document.createElement("button");
   const price = new Intl.NumberFormat("es-NI", {
     style: "currency",
     currency: trip.moneda.trim()
@@ -235,7 +236,22 @@ function renderTrip(trip) {
     ? ` · ${trip.terminal_origen} → ${trip.terminal_destino}`
     : "";
   details.textContent = `${route}${terminals} · ${trip.cupos_disponibles} cupos · ${trip.tipo_servicio}`;
-  item.append(title, details);
+  buyButton.type = "button";
+  buyButton.className = "buy-ticket-button";
+  buyButton.textContent = "Comprar boleto";
+  buyButton.disabled = Number(trip.cupos_disponibles) < 1;
+  buyButton.addEventListener("click", () => {
+    window.dispatchEvent(new CustomEvent("vamonosya:purchase", {
+      detail: {
+        trip,
+        passengers: Math.min(
+          Number(trip.cupos_disponibles),
+          Number(document.querySelector("#passengers")?.value || 1)
+        )
+      }
+    }));
+  });
+  item.append(title, details, buyButton);
   return item;
 }
 
