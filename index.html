@@ -216,10 +216,7 @@
     </form>
 
     <form class="coop-form" id="cooperativeRegistration" hidden>
-      <label>Razón social <input name="razonSocial" autocomplete="organization" maxlength="180" required></label>
-      <label>Nombre comercial <input name="nombreComercial" maxlength="150" required></label>
-      <label>RUC (opcional) <input name="ruc" maxlength="20"></label>
-      <label>Teléfono <input name="telefono" type="tel" autocomplete="tel" maxlength="30" required></label>
+      <p>Crea la cuenta de acceso. Después de confirmar tu correo podrás registrar y enviar los documentos de la cooperativa.</p>
       <label>Nombre del responsable <input name="nombreResponsable" autocomplete="name" maxlength="150" required></label>
       <label>Correo <input name="correo" type="email" autocomplete="username" maxlength="254" required></label>
       <label>Contraseña
@@ -234,10 +231,23 @@
     </form>
 
     <form class="coop-form" id="cooperativeSetup" hidden>
-      <p>Completa los datos de la cooperativa asociada a tu cuenta.</p>
+      <p>Completa los datos y documentos de la cooperativa. Los archivos se guardan de forma privada.</p>
       <label>Razón social <input name="razonSocial" autocomplete="organization" maxlength="180" required></label>
       <label>Nombre comercial <input name="nombreComercial" maxlength="150" required></label>
-      <label>RUC (opcional) <input name="ruc" maxlength="20"></label>
+      <label>Departamento del permiso
+        <select name="departamento" required>
+          <option value="">Selecciona un departamento</option>
+        </select>
+      </label>
+      <label>Número RUC <input name="ruc" maxlength="20" required></label>
+      <label>Fotografía del documento donde aparece el RUC
+        <input name="documentoRuc" type="file" accept="image/jpeg,image/png,image/webp" required>
+      </label>
+      <small>Imagen JPG, PNG o WebP de hasta 5 MB.</small>
+      <label>Fotografía del permiso de la Alcaldía correspondiente
+        <input name="permisoAlcaldia" type="file" accept="image/jpeg,image/png,image/webp" required>
+      </label>
+      <small>El permiso debe corresponder al departamento seleccionado. Máximo 5 MB.</small>
       <label>Teléfono <input name="telefono" type="tel" autocomplete="tel" maxlength="30" required></label>
       <label>Nombre del responsable <input name="nombreResponsable" autocomplete="name" maxlength="150" required></label>
       <button class="search-button" type="submit">Registrar cooperativa</button>

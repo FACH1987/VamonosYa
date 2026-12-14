@@ -14,6 +14,8 @@ no se almacenan contraseñas ni sesiones en tablas propias.
   global de viajes y primera versión del acceso de cooperativas.
 - `migrations/20261212000003_cooperative_email_auth.sql`: acceso definitivo de
   cooperativas mediante correo y contraseña.
+- `migrations/20261214000000_cooperative_required_documents.sql`: RUC,
+  departamento y documentos municipales obligatorios en Storage privado.
 - `seed.sql`: cooperativa y viajes ficticios para los próximos 14 días. Se usa
   únicamente en desarrollo.
 
@@ -63,7 +65,10 @@ cooperativas activas.
 Las cooperativas se registran mediante Supabase Auth con su correo y contraseña.
 La confirmación de correo permanece activada: después de registrarse, deben abrir
 el enlace recibido y luego iniciar sesión para completar el alta de la
-cooperativa.
+cooperativa. El alta exige un RUC, el departamento correspondiente, una imagen
+del documento del RUC y una imagen del permiso de la Alcaldía. Cada archivo puede
+ser JPG, PNG o WebP de hasta 5 MB y queda en el bucket privado
+`cooperative-documents`.
 
 Mantén también en **Authentication → URL Configuration**:
 

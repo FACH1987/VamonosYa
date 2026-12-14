@@ -10,8 +10,13 @@
   const tripsList = document.querySelector("#cooperativeTrips");
   const previous = document.querySelector("#previousCooperativePage");
   const next = document.querySelector("#nextCooperativePage");
-  const pendingRegistrationKey = "vamonosya-pending-cooperative";
   const pageSize = 20;
+  const maxDocumentSize = 5 * 1024 * 1024;
+  const documentExtensions = new Map([
+    ["image/jpeg", "jpg"],
+    ["image/png", "png"],
+    ["image/webp", "webp"]
+  ]);
   const tripDate = new Intl.DateTimeFormat("es-NI", {
     timeZone: "America/Managua",
     dateStyle: "medium",
@@ -20,6 +25,7 @@
   let page = 1;
   let cooperativeId = null;
   let busy = false;
+  let departmentsRequest;
 
   function setStatus(message = "", error = false) {
     status.textContent = message;
@@ -46,6 +52,7 @@
     if (/email not confirmed/i.test(message)) return "Confirma tu correo antes de iniciar sesión.";
     if (/user already registered|already been registered/i.test(message)) return "Ese correo ya tiene una cuenta.";
     if (/duplicate key|unique constraint/i.test(message)) return "Ese correo o RUC ya está registrado.";
+    if (/row-level security|storage/i.test(message)) return "No se pudieron guardar los documentos de la cooperativa.";
     if (/password/i.test(message) && /characters|length|short/i.test(message)) {
       return "La contraseña debe tener al menos 12 caracteres.";
     }
@@ -70,57 +77,77 @@
     const values = Object.fromEntries(new FormData(form));
     return {
       email: values.correo.trim().toLowerCase(),
-      razon_social: values.razonSocial.trim(),
-      nombre_comercial: values.nombreComercial.trim(),
-      ruc: values.ruc.trim(),
-      telefono: values.telefono.trim(),
       nombre_responsable: values.nombreResponsable.trim()
     };
   }
 
   async function registerCooperative(payload) {
     const { error } = await client.rpc("registrar_cooperativa", {
+      departamento_id: payload.departamento_id,
       razon_social: payload.razon_social,
       nombre_comercial: payload.nombre_comercial,
-      ruc: payload.ruc || null,
+      ruc: payload.ruc,
       telefono: payload.telefono,
-      nombre_responsable: payload.nombre_responsable
+      nombre_responsable: payload.nombre_responsable,
+      documento_ruc_path: payload.documento_ruc_path,
+      permiso_alcaldia_path: payload.permiso_alcaldia_path
     });
     if (error) throw error;
   }
 
-  function savePendingRegistration(payload) {
-    try {
-      localStorage.setItem(pendingRegistrationKey, JSON.stringify(payload));
-    } catch {
-      // La cuenta sigue creada; el usuario podrá completar la cooperativa al entrar.
-    }
+  function loadDepartments() {
+    departmentsRequest ??= client
+      .from("departamentos")
+      .select("id,nombre")
+      .order("nombre")
+      .then(({ data, error }) => {
+        if (error) throw error;
+        const placeholder = new Option("Selecciona un departamento", "");
+        const options = (data ?? []).map(({ id, nombre }) => new Option(nombre, String(id)));
+        setupForm.elements.departamento.replaceChildren(placeholder, ...options);
+      })
+      .catch((error) => {
+        departmentsRequest = null;
+        throw error;
+      });
+    return departmentsRequest;
   }
 
-  function removePendingRegistration() {
-    try {
-      localStorage.removeItem(pendingRegistrationKey);
-    } catch {
-      // El almacenamiento puede estar bloqueado por el navegador.
-    }
+  function documentExtension(file, label) {
+    if (!file || file.size === 0) throw new Error(`Adjunta ${label}.`);
+    const extension = documentExtensions.get(file.type);
+    if (!extension) throw new Error(`${label} debe ser una imagen JPG, PNG o WebP.`);
+    if (file.size > maxDocumentSize) throw new Error(`${label} no puede superar 5 MB.`);
+    return extension;
   }
 
-  async function completePendingRegistration(user) {
-    let pending;
+  async function uploadDocuments(userId, rucDocument, municipalPermit) {
+    const rucExtension = documentExtension(rucDocument, "el documento del RUC");
+    const permitExtension = documentExtension(municipalPermit, "el permiso de la Alcaldía");
+    const folder = userId;
+    const paths = {
+      documento_ruc_path: `${folder}/ruc-${crypto.randomUUID()}.${rucExtension}`,
+      permiso_alcaldia_path: `${folder}/permiso-alcaldia-${crypto.randomUUID()}.${permitExtension}`
+    };
+    const bucket = client.storage.from("cooperative-documents");
+    const uploaded = [];
+
     try {
-      pending = JSON.parse(localStorage.getItem(pendingRegistrationKey));
-    } catch {
-      return;
-    }
-    if (!pending || pending.email !== user.email?.toLowerCase()) return;
-    try {
-      await registerCooperative(pending);
-      removePendingRegistration();
-    } catch (error) {
-      if (error.code === "23505") {
-        removePendingRegistration();
-        return;
+      for (const [path, file] of [
+        [paths.documento_ruc_path, rucDocument],
+        [paths.permiso_alcaldia_path, municipalPermit]
+      ]) {
+        const { error } = await bucket.upload(path, file, {
+          cacheControl: "3600",
+          contentType: file.type,
+          upsert: false
+        });
+        if (error) throw error;
+        uploaded.push(path);
       }
+      return paths;
+    } catch (error) {
+      if (uploaded.length) await bucket.remove(uploaded);
       throw error;
     }
   }
@@ -169,7 +196,6 @@
       return;
     }
 
-    await completePendingRegistration(user);
     const { data: profile, error: profileError } = await client
       .from("perfiles_cooperativa")
       .select("cooperativa_id,nombre_completo")
@@ -178,6 +204,7 @@
     if (profileError) throw profileError;
 
     if (!profile?.cooperativa_id) {
+      await loadDepartments();
       setupForm.elements.nombreResponsable.value = profile?.nombre_completo ?? "";
       show("setup", "Tu cuenta está activa. Completa el registro de la cooperativa.");
       return;
@@ -265,13 +292,10 @@
       if (error) throw error;
       registrationForm.reset();
       if (data.session) {
-        await registerCooperative(payload);
-        removePendingRegistration();
-        await loadAccount("Cuenta y cooperativa creadas correctamente.");
+        await loadAccount("Cuenta creada. Completa ahora el registro y los documentos de la cooperativa.");
       } else {
-        savePendingRegistration(payload);
         loginForm.elements.correo.value = payload.email;
-        show("login", "Revisa tu correo y confirma la cuenta. Después vuelve para iniciar sesión.");
+        show("login", "Revisa tu correo, confirma la cuenta y luego inicia sesión para registrar la cooperativa y sus documentos.");
       }
     }, [submitter]);
   });
@@ -281,13 +305,28 @@
     const submitter = event.submitter ?? setupForm.querySelector("[type=submit]");
     run(async () => {
       const values = Object.fromEntries(new FormData(setupForm));
-      await registerCooperative({
-        razon_social: values.razonSocial.trim(),
-        nombre_comercial: values.nombreComercial.trim(),
-        ruc: values.ruc.trim(),
-        telefono: values.telefono.trim(),
-        nombre_responsable: values.nombreResponsable.trim()
-      });
+      const user = await currentUser();
+      if (!user) throw new Error("Debes iniciar sesión para registrar la cooperativa.");
+      setStatus("Guardando documentos de forma segura…");
+      const paths = await uploadDocuments(
+        user.id,
+        setupForm.elements.documentoRuc.files[0],
+        setupForm.elements.permisoAlcaldia.files[0]
+      );
+      try {
+        await registerCooperative({
+          departamento_id: Number(values.departamento),
+          razon_social: values.razonSocial.trim(),
+          nombre_comercial: values.nombreComercial.trim(),
+          ruc: values.ruc.trim(),
+          telefono: values.telefono.trim(),
+          nombre_responsable: values.nombreResponsable.trim(),
+          ...paths
+        });
+      } catch (error) {
+        await client.storage.from("cooperative-documents").remove(Object.values(paths));
+        throw error;
+      }
       setupForm.reset();
       await loadAccount("Cooperativa registrada correctamente.");
     }, [submitter]);

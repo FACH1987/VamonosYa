@@ -17,6 +17,10 @@ Los pasajeros tienen acceso libre, sin registro, a la búsqueda y al listado de
 todos los viajes publicados por cooperativas activas. Solamente las cooperativas
 se registran e inician sesión mediante su correo y una contraseña.
 
+Para completar el alta, una cooperativa debe indicar su RUC y departamento, y
+adjuntar fotografías del documento del RUC y del permiso municipal. Los archivos
+se almacenan en un bucket privado de Supabase Storage.
+
 La interfaz usa `supabase-config.js` con la URL del proyecto y su publishable key.
 Esta clave es pública por diseño; el acceso real está limitado por las políticas
 RLS. Nunca agregues una secret key o la clave `service_role` al repositorio.
