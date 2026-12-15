@@ -208,7 +208,15 @@ async function renderTicket(ticket, verificationOnly = false) {
     rows.push(detailRow("Total pagado", money(ticket.total_pago, ticket.moneda_pago)));
   }
   details.replaceChildren(...rows.flat());
-  setStatus(ticketStatus, verificationOnly ? "Boleto verificado en VamonosYa." : "También enviamos los datos del boleto al correo indicado.");
+  const shareMessage = `Tu boleto VamonosYa ${ticket.numero_boleto}: ${currentTicketUrl}`;
+  document.querySelector("#smsTicket").href = `sms:?body=${encodeURIComponent(shareMessage)}`;
+  document.querySelector("#whatsappTicket").href = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
+  setStatus(
+    ticketStatus,
+    verificationOnly
+      ? "Boleto verificado en VamonosYa."
+      : "El enlace abrirá un mensaje prellenado. Elige el destinatario y confirma el envío en SMS o WhatsApp."
+  );
   ticketDialog.showModal();
   await drawQr(currentTicketUrl);
 }

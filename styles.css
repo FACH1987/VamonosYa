@@ -513,7 +513,8 @@ h1 {
 .ticket-number { display: block; text-align: center; letter-spacing: 1px; }
 .ticket-card > small { display: block; margin-top: 9px; color: var(--muted); text-align: center; line-height: 1.4; }
 .ticket-actions { display: flex; flex-wrap: wrap; gap: 9px; padding: 0 22px 22px; }
-.ticket-actions button { flex: 1 1 145px; min-height: 44px; }
+.ticket-actions button, .ticket-actions a { flex: 1 1 145px; min-height: 44px; }
+.ticket-actions a { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 .coop-dialog::backdrop { background: rgb(12 25 60 / 60%); backdrop-filter: blur(3px); }
 .coop-heading {
   position: sticky;

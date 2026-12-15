@@ -96,7 +96,14 @@ secret key. RLS impide que una cooperativa apruebe su propia cuenta.
 Las Edge Functions `crear-pago` y `retorno-pago` integran la Hosted Payment Page
 de Tilopay. `retorno-pago` vuelve a consultar la transacción en el servidor antes
 de emitir el boleto; nunca confía solamente en los parámetros del navegador o
-del webhook.
+del webhook. Si se configura Resend, intenta enviar el boleto por correo. El
+boleto también ofrece enlaces prellenados para compartirlo por SMS o WhatsApp;
+el pasajero debe elegir el destinatario y confirmar el envío en su aplicación.
+
+La integración actual usa una sola cuenta/comercio de Tilopay configurada en
+Supabase. No enruta ni liquida automáticamente el pago a la cuenta de la
+cooperativa que opera el viaje. No habilites pagos hasta que Tilopay confirme y
+se configure un modelo de liquidación directa por cooperativa.
 
 Configura los secretos directamente en Supabase, nunca en GitHub ni en archivos
 del sitio:
