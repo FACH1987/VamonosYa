@@ -231,7 +231,7 @@
     </form>
 
     <form class="coop-form" id="cooperativeSetup" hidden>
-      <p>Completa los datos y documentos de la cooperativa. Los archivos se guardan de forma privada.</p>
+      <p>Completa los datos de la cooperativa y adjunta los documentos vigentes. La autorización se calcula con las fechas declaradas; la app no certifica la autenticidad de las imágenes.</p>
       <label>Razón social <input name="razonSocial" autocomplete="organization" maxlength="180" required></label>
       <label>Nombre comercial <input name="nombreComercial" maxlength="150" required></label>
       <label>Departamento del permiso
@@ -240,10 +240,20 @@
         </select>
       </label>
       <label>Número RUC <input name="ruc" maxlength="20" required></label>
+      <label>Vigencia del documento del RUC
+        <input name="vigenciaRuc" type="date">
+      </label>
+      <label class="coop-checkbox">
+        <input name="rucSinVencimiento" type="checkbox">
+        El documento del RUC no tiene fecha de vencimiento
+      </label>
       <label>Fotografía del documento donde aparece el RUC
         <input name="documentoRuc" type="file" accept="image/jpeg,image/png,image/webp" required>
       </label>
       <small>Imagen JPG, PNG o WebP de hasta 5 MB.</small>
+      <label>Vigencia del permiso de la Alcaldía
+        <input name="vigenciaPermiso" type="date" required>
+      </label>
       <label>Fotografía del permiso de la Alcaldía correspondiente
         <input name="permisoAlcaldia" type="file" accept="image/jpeg,image/png,image/webp" required>
       </label>
@@ -262,11 +272,85 @@
         </div>
         <span class="status-pill" id="cooperativeState"></span>
       </div>
-      <h3>Viajes publicados</h3>
+      <p class="coop-status" id="cooperativeAuthorizationStatus" role="status" aria-live="polite"></p>
+
+      <details class="coop-document-update" id="cooperativeDocumentsSection">
+        <summary>Actualizar vigencia y documentos</summary>
+        <form class="coop-form" id="cooperativeDocumentsUpdate">
+          <p>La autorización depende de las fechas que declares y de que los archivos estén cargados. La app no valida la autenticidad del contenido.</p>
+          <label>Vigencia del documento del RUC
+            <input name="vigenciaRuc" type="date">
+          </label>
+          <label class="coop-checkbox">
+            <input name="rucSinVencimiento" type="checkbox">
+            El documento del RUC no tiene fecha de vencimiento
+          </label>
+          <label>Fotografía actualizada del documento del RUC
+            <input name="documentoRuc" type="file" accept="image/jpeg,image/png,image/webp" required>
+          </label>
+          <small>Imagen JPG, PNG o WebP de hasta 5 MB.</small>
+          <label>Vigencia del permiso de la Alcaldía
+            <input name="vigenciaPermiso" type="date" required>
+          </label>
+          <label>Fotografía actualizada del permiso de la Alcaldía
+            <input name="permisoAlcaldia" type="file" accept="image/jpeg,image/png,image/webp" required>
+          </label>
+          <small>Imagen JPG, PNG o WebP de hasta 5 MB.</small>
+          <button class="search-button" type="submit">Guardar documentos</button>
+        </form>
+      </details>
+
+      <form class="coop-form trip-management-form" id="cooperativeTripForm" hidden>
+        <input name="viajeId" type="hidden">
+        <h3 id="cooperativeTripFormTitle">Publicar un viaje</h3>
+        <div class="trip-form-grid">
+          <label>Origen
+            <select name="terminalOrigen" required><option value="">Selecciona terminal de origen</option></select>
+          </label>
+          <label>Destino
+            <select name="terminalDestino" required><option value="">Selecciona terminal de destino</option></select>
+          </label>
+          <label>Fecha de salida
+            <input name="fechaServicio" type="date" required>
+          </label>
+          <label>Placa del vehículo
+            <input name="placa" maxlength="20" autocomplete="off" required>
+          </label>
+          <label>Capacidad (número de asientos)
+            <input name="capacidad" type="number" min="1" max="100" step="1" required>
+          </label>
+          <label>Nombre del conductor
+            <input name="nombreConductor" maxlength="150" required>
+          </label>
+          <label>Hora de salida del origen
+            <input name="horaSalida" type="time" required>
+          </label>
+          <label>Hora estimada de llegada al destino
+            <input name="horaLlegada" type="time" required>
+          </label>
+          <label>Precio del viaje
+            <input name="precio" type="number" min="0.01" step="0.01" required>
+          </label>
+          <label>Moneda
+            <select name="moneda" required>
+              <option value="NIO">Córdobas (NIO)</option>
+              <option value="USD">Dólares (USD)</option>
+            </select>
+          </label>
+          <label class="trip-form-full">Observaciones
+            <textarea name="observaciones" maxlength="1000" rows="3" placeholder="Detalles opcionales para los pasajeros"></textarea>
+          </label>
+        </div>
+        <div class="coop-actions">
+          <button class="search-button" type="submit" id="saveCooperativeTrip">Publicar viaje</button>
+          <button class="account-button" type="button" id="cancelTripEdit" hidden>Cancelar edición</button>
+        </div>
+      </form>
+
+      <h3>Próximos viajes</h3>
       <ul class="trip-results" id="cooperativeTrips"></ul>
       <div class="coop-actions">
-        <button class="account-button" type="button" id="previousCooperativePage" disabled>Anterior</button>
-        <button class="account-button" type="button" id="nextCooperativePage" disabled>Siguiente</button>
+        <button class="account-button" type="button" id="refreshCooperativeTrips">Actualizar viajes</button>
         <button class="account-button" type="button" id="cooperativeLogout">Cerrar sesión</button>
       </div>
     </section>
@@ -319,6 +403,11 @@
             <option value="10">10 pasajeros</option>
           </select>
         </label>
+        <fieldset class="seat-selection full-width" id="seatSelection" disabled>
+          <legend>Elige un asiento por pasajero</legend>
+          <p id="seatSelectionHelp" aria-live="polite">Cargando asientos disponibles…</p>
+          <div class="seat-grid" id="availableSeats"></div>
+        </fieldset>
         <label>Moneda de pago
           <select name="monedaPago" required>
             <option value="NIO">Córdobas (NIO)</option>

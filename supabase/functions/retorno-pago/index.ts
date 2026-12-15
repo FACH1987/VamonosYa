@@ -33,6 +33,7 @@ type Ticket = {
   terminal_origen: string;
   terminal_destino: string;
   salida: string;
+  asientos: number[];
 };
 
 async function requestData(request: Request): Promise<Record<string, unknown>> {
@@ -79,6 +80,7 @@ async function sendTicketEmail(ticket: Ticket): Promise<void> {
         <p><strong>Terminales:</strong> ${escapeHtml(ticket.terminal_origen)} → ${escapeHtml(ticket.terminal_destino)}</p>
         <p><strong>Salida:</strong> ${escapeHtml(departure)}</p>
         <p><strong>Pasajeros:</strong> ${escapeHtml(ticket.cantidad)}</p>
+        <p><strong>Asientos:</strong> ${escapeHtml(ticket.asientos.join(", ") || "No asignados")}</p>
         <p><strong>Total pagado:</strong> ${escapeHtml(total)}</p>
       </div>
       <p style="margin:28px 0"><a href="${ticketUrl}" style="background:#174be8;color:white;padding:13px 20px;border-radius:9px;text-decoration:none;font-weight:bold">Ver, verificar y descargar boleto</a></p>
@@ -142,7 +144,16 @@ Deno.serve(async (request) => {
     const ticket = tickets[0];
     if (!ticket) throw new Error("No se pudo emitir el boleto.");
     if (ticket.estado === "pagada" && ticket.numero_boleto) {
-      await sendTicketEmail(ticket).catch(() => undefined);
+      const seats = await rpc<{ asientos: number[] }[]>("obtener_asientos_boleto", {
+        p_numero_orden: orderNumber,
+        p_clave_consulta: ticket.clave_consulta,
+      });
+      ticket.asientos = seats[0]?.asientos ?? [];
+      try {
+        await sendTicketEmail(ticket);
+      } catch (emailError) {
+        console.error("No se pudo enviar el boleto por correo:", emailError);
+      }
     }
 
     if (isBrowser) {

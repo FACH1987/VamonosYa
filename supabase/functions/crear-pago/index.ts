@@ -33,6 +33,9 @@ Deno.serve(async (request) => {
     assertPublishableKey(request);
     const input = await request.json();
     const quantity = Number(input.cantidad);
+    const seats = Array.isArray(input.asientos)
+      ? input.asientos.map(Number)
+      : [];
     const fullName = String(input.nombre_completo ?? "").trim();
     const phone = String(input.telefono ?? "").trim();
     const email = String(input.correo ?? "").trim().toLowerCase();
@@ -40,6 +43,13 @@ Deno.serve(async (request) => {
     const billingPostalCode = "00000";
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
       throw new Error("La cantidad de pasajeros no es válida.");
+    }
+    if (
+      seats.length !== quantity
+      || seats.some((seat) => !Number.isInteger(seat) || seat < 1 || seat > 100)
+      || new Set(seats).size !== quantity
+    ) {
+      throw new Error("Selecciona un asiento diferente por cada pasajero.");
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new Error("El correo electrónico no es válido.");
@@ -55,6 +65,7 @@ Deno.serve(async (request) => {
       p_correo: email,
       p_telefono: phone,
       p_cantidad: quantity,
+      p_asientos: seats,
       p_moneda_pago: currency,
       p_direccion: String(input.direccion ?? "").trim(),
       p_ciudad: String(input.ciudad ?? "").trim(),
@@ -110,10 +121,14 @@ Deno.serve(async (request) => {
     }), { headers: { ...jsonHeaders, ...cors } });
   } catch (error) {
     if (reservation?.numero_orden) {
-      await rpc("cerrar_reserva_pago", {
-        p_numero_orden: reservation.numero_orden,
-        p_estado: "cancelada",
-      }).catch(() => undefined);
+      try {
+        await rpc("cerrar_reserva_pago", {
+          p_numero_orden: reservation.numero_orden,
+          p_estado: "cancelada",
+        });
+      } catch (cleanupError) {
+        console.error("No se pudo liberar la reserva después del error de pago:", cleanupError);
+      }
     }
     return new Response(JSON.stringify({ error: error instanceof Error ? error.message : "No se pudo iniciar el pago." }), {
       status: 400,

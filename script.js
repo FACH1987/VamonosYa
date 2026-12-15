@@ -235,7 +235,7 @@ function renderTrip(trip) {
   const terminals = trip.origen && trip.destino
     ? ` · ${trip.terminal_origen} → ${trip.terminal_destino}`
     : "";
-  details.textContent = `${route}${terminals} · ${trip.cupos_disponibles} cupos · ${trip.tipo_servicio}`;
+  details.textContent = `${route}${terminals} · placa ${trip.placa} · ${trip.cupos_disponibles} asientos disponibles · ${trip.tipo_servicio}`;
   buyButton.type = "button";
   buyButton.className = "buy-ticket-button";
   buyButton.textContent = "Comprar boleto";

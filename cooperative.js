@@ -6,11 +6,15 @@
   const loginForm = document.querySelector("#cooperativeLogin");
   const registrationForm = document.querySelector("#cooperativeRegistration");
   const setupForm = document.querySelector("#cooperativeSetup");
+  const documentsForm = document.querySelector("#cooperativeDocumentsUpdate");
+  const documentsSection = document.querySelector("#cooperativeDocumentsSection");
+  const authorizationStatus = document.querySelector("#cooperativeAuthorizationStatus");
   const dashboard = document.querySelector("#cooperativeDashboard");
   const tripsList = document.querySelector("#cooperativeTrips");
-  const previous = document.querySelector("#previousCooperativePage");
-  const next = document.querySelector("#nextCooperativePage");
-  const pageSize = 20;
+  const tripForm = document.querySelector("#cooperativeTripForm");
+  const tripFormTitle = document.querySelector("#cooperativeTripFormTitle");
+  const saveTripButton = document.querySelector("#saveCooperativeTrip");
+  const cancelTripEdit = document.querySelector("#cancelTripEdit");
   const maxDocumentSize = 5 * 1024 * 1024;
   const documentExtensions = new Map([
     ["image/jpeg", "jpg"],
@@ -22,10 +26,10 @@
     dateStyle: "medium",
     timeStyle: "short"
   });
-  let page = 1;
-  let cooperativeId = null;
+  let cooperative = null;
   let busy = false;
   let departmentsRequest;
+  let terminalsRequest;
 
   function setStatus(message = "", error = false) {
     status.textContent = message;
@@ -51,8 +55,14 @@
     if (/invalid login credentials/i.test(message)) return "El correo o la contraseña no son correctos.";
     if (/email not confirmed/i.test(message)) return "Confirma tu correo antes de iniciar sesión.";
     if (/user already registered|already been registered/i.test(message)) return "Ese correo ya tiene una cuenta.";
-    if (/duplicate key|unique constraint/i.test(message)) return "Ese correo o RUC ya está registrado.";
+    if (/duplicate key|unique constraint/i.test(message)) return "Ese correo, RUC o placa ya está registrado.";
     if (/row-level security|storage/i.test(message)) return "No se pudieron guardar los documentos de la cooperativa.";
+    if (/documentos estén vigentes|documentos vigentes|vigencia/i.test(message)) {
+      return "Revisa las fechas declaradas y vuelve a cargar los documentos vigentes.";
+    }
+    if (/boletos vendidos|pagos en curso/i.test(message)) {
+      return "No se puede cambiar ni cancelar este viaje porque tiene boletos vendidos o pagos en curso.";
+    }
     if (/password/i.test(message) && /characters|length|short/i.test(message)) {
       return "La contraseña debe tener al menos 12 caracteres.";
     }
@@ -82,17 +92,21 @@
   }
 
   async function registerCooperative(payload) {
-    const { error } = await client.rpc("registrar_cooperativa", {
-      departamento_id: payload.departamento_id,
-      razon_social: payload.razon_social,
-      nombre_comercial: payload.nombre_comercial,
-      ruc: payload.ruc,
-      telefono: payload.telefono,
-      nombre_responsable: payload.nombre_responsable,
-      documento_ruc_path: payload.documento_ruc_path,
-      permiso_alcaldia_path: payload.permiso_alcaldia_path
+    const { data, error } = await client.rpc("registrar_cooperativa_verificada", {
+      p_departamento_id: payload.departamento_id,
+      p_razon_social: payload.razon_social,
+      p_nombre_comercial: payload.nombre_comercial,
+      p_ruc: payload.ruc,
+      p_telefono: payload.telefono,
+      p_nombre_responsable: payload.nombre_responsable,
+      p_documento_ruc_path: payload.documento_ruc_path,
+      p_permiso_alcaldia_path: payload.permiso_alcaldia_path,
+      p_ruc_sin_vencimiento: payload.ruc_sin_vencimiento,
+      p_vigencia_ruc_hasta: payload.vigencia_ruc_hasta,
+      p_vigencia_permiso_alcaldia_hasta: payload.vigencia_permiso_alcaldia_hasta
     });
     if (error) throw error;
+    return data?.[0];
   }
 
   function loadDepartments() {
@@ -111,6 +125,31 @@
         throw error;
       });
     return departmentsRequest;
+  }
+
+  function loadTerminals() {
+    terminalsRequest ??= client
+      .from("terminales")
+      .select("id,nombre,destino_id,destinos(nombre)")
+      .eq("activo", true)
+      .order("nombre")
+      .then(({ data, error }) => {
+        if (error) throw error;
+        const options = (data ?? []).map((terminal) => {
+          const city = terminal.destinos?.nombre;
+          const label = city ? `${city} — ${terminal.nombre}` : terminal.nombre;
+          return new Option(label, String(terminal.id));
+        });
+        for (const field of [tripForm.elements.terminalOrigen, tripForm.elements.terminalDestino]) {
+          const placeholder = new Option("Selecciona una terminal", "");
+          field.replaceChildren(placeholder, ...options.map((option) => option.cloneNode(true)));
+        }
+      })
+      .catch((error) => {
+        terminalsRequest = null;
+        throw error;
+      });
+    return terminalsRequest;
   }
 
   function documentExtension(file, label) {
@@ -147,45 +186,164 @@
       }
       return paths;
     } catch (error) {
-      if (uploaded.length) await bucket.remove(uploaded);
+      if (uploaded.length) {
+        const { error: removeError } = await bucket.remove(uploaded);
+        if (removeError) console.error("No se pudieron limpiar documentos incompletos:", removeError.message);
+      }
       throw error;
     }
+  }
+
+  function localDateParts(date) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Managua",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return { date: `${values.year}-${values.month}-${values.day}`, values };
+  }
+
+  function localTime(date) {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Managua",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(date);
+    const time = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${time.hour}:${time.minute}`;
+  }
+
+  function updateDocumentDateState(form) {
+    const noExpiry = form.elements.rucSinVencimiento.checked;
+    form.elements.vigenciaRuc.disabled = noExpiry;
+    form.elements.vigenciaRuc.required = !noExpiry;
+    if (noExpiry) form.elements.vigenciaRuc.value = "";
+  }
+
+  function documentValidity(data) {
+    const { date: today } = localDateParts(new Date());
+    const rucValid = data.ruc_sin_vencimiento
+      || (data.vigencia_ruc_hasta && data.vigencia_ruc_hasta >= today);
+    const permitValid = data.vigencia_permiso_alcaldia_hasta
+      && data.vigencia_permiso_alcaldia_hasta >= today;
+    return Boolean(rucValid && permitValid);
+  }
+
+  function renderAuthorizationState() {
+    const valid = documentValidity(cooperative);
+    const authorized = cooperative.estado === "activa" && valid;
+    const state = document.querySelector("#cooperativeState");
+    state.textContent = cooperative.estado === "activa" && !valid
+      ? "pendiente"
+      : cooperative.estado;
+    state.classList.toggle("active", authorized);
+    authorizationStatus.classList.toggle("error", !authorized);
+    const rucExpiry = cooperative.ruc_sin_vencimiento
+      ? "sin vencimiento"
+      : cooperative.vigencia_ruc_hasta ?? "sin fecha";
+    const permitExpiry = cooperative.vigencia_permiso_alcaldia_hasta ?? "sin fecha";
+    const expirySummary = `Vigencias declaradas — RUC: ${rucExpiry}; permiso: ${permitExpiry}.`;
+    authorizationStatus.textContent = authorized
+      ? `Documentos vigentes según las fechas declaradas. ${expirySummary} Ya puedes publicar y administrar viajes.`
+      : !valid
+        ? `${expirySummary} La cooperativa no puede operar hasta actualizar las vigencias declaradas y cargar ambos documentos. La app no certifica su autenticidad.`
+        : "La cooperativa no está autorizada para operar. Contacta al equipo de VamonosYa si consideras que se trata de un error.";
+    documentsSection.open = !valid;
+    tripForm.hidden = !authorized;
+    return authorized;
   }
 
   function renderOwnTrip(trip) {
     const item = document.createElement("li");
     const title = document.createElement("strong");
     const details = document.createElement("span");
+    const actions = document.createElement("div");
+    actions.className = "coop-actions trip-actions";
     const price = new Intl.NumberFormat("es-NI", {
       style: "currency",
       currency: trip.moneda.trim()
     }).format(trip.precio);
-    title.textContent = `${tripDate.format(new Date(trip.salida))} · ${price}`;
-    details.textContent = `Llegada estimada ${tripDate.format(new Date(trip.llegada_estimada))} · ${trip.cupos_disponibles} cupos`;
-    item.append(title, details);
+    title.textContent = `${trip.origen} → ${trip.destino} · ${tripDate.format(new Date(trip.salida))}`;
+    const info = [
+      `Llegada estimada ${tripDate.format(new Date(trip.llegada_estimada))}`,
+      price,
+      `placa ${trip.placa}`,
+      `${trip.cupos_disponibles}/${trip.capacidad} asientos disponibles`,
+      `conductor: ${trip.nombre_conductor}`
+    ];
+    if (trip.observaciones) info.push(trip.observaciones);
+    details.textContent = info.join(" · ");
+
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "account-button";
+    edit.textContent = "Editar";
+    edit.disabled = cooperative.estado !== "activa" || !documentValidity(cooperative);
+    edit.addEventListener("click", () => beginTripEdit(trip));
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "account-button";
+    remove.textContent = "Eliminar";
+    remove.addEventListener("click", () => {
+      if (!window.confirm("¿Quieres cancelar este viaje? No se borrará el historial.")) return;
+      run(async () => {
+        const { error } = await client.rpc("eliminar_viaje", { p_viaje_id: trip.id });
+        if (error) throw error;
+        resetTripForm();
+        await loadTrips();
+        setStatus("Viaje cancelado.");
+      }, [remove]);
+    });
+
+    actions.append(edit, remove);
+    item.append(title, details, actions);
     return item;
   }
 
-  async function loadTrips(requestedPage) {
-    const first = (requestedPage - 1) * pageSize;
-    const { data, error, count } = await client
-      .from("viajes")
-      .select("id,salida,llegada_estimada,precio,moneda,cupos_disponibles", { count: "exact" })
-      .eq("cooperativa_id", cooperativeId)
-      .eq("estado", "publicado")
-      .order("salida", { ascending: false })
-      .range(first, first + pageSize - 1);
+  async function loadTrips() {
+    const { data, error } = await client.rpc("listar_viajes_cooperativa", {
+      p_limite: 200
+    });
     if (error) throw error;
-
-    page = requestedPage;
-    tripsList.replaceChildren(...(data ?? []).map(renderOwnTrip));
-    if (!data?.length) {
+    const dataTrips = data ?? [];
+    tripsList.replaceChildren(...dataTrips.map(renderOwnTrip));
+    if (!dataTrips.length) {
       const empty = document.createElement("li");
-      empty.textContent = "Todavía no hay viajes publicados.";
+      empty.textContent = "Todavía no hay próximos viajes publicados.";
       tripsList.append(empty);
     }
-    previous.disabled = page === 1;
-    next.disabled = first + pageSize >= (count ?? 0);
+  }
+
+  function beginTripEdit(trip) {
+    tripForm.hidden = false;
+    tripForm.elements.viajeId.value = String(trip.id);
+    tripForm.elements.terminalOrigen.value = String(trip.terminal_origen_id);
+    tripForm.elements.terminalDestino.value = String(trip.terminal_destino_id);
+    tripForm.elements.fechaServicio.value = trip.fecha_servicio;
+    tripForm.elements.placa.value = trip.placa;
+    tripForm.elements.capacidad.value = String(trip.capacidad);
+    tripForm.elements.nombreConductor.value = trip.nombre_conductor;
+    tripForm.elements.horaSalida.value = localTime(new Date(trip.salida));
+    tripForm.elements.horaLlegada.value = localTime(new Date(trip.llegada_estimada));
+    tripForm.elements.precio.value = String(trip.precio);
+    tripForm.elements.moneda.value = trip.moneda.trim();
+    tripForm.elements.observaciones.value = trip.observaciones ?? "";
+    tripFormTitle.textContent = "Editar viaje";
+    saveTripButton.textContent = "Guardar cambios";
+    cancelTripEdit.hidden = false;
+    tripForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function resetTripForm() {
+    tripForm.reset();
+    tripForm.elements.viajeId.value = "";
+    tripFormTitle.textContent = "Publicar un viaje";
+    saveTripButton.textContent = "Publicar viaje";
+    cancelTripEdit.hidden = true;
   }
 
   async function loadAccount(message = "") {
@@ -206,33 +364,40 @@
     if (!profile?.cooperativa_id) {
       await loadDepartments();
       setupForm.elements.nombreResponsable.value = profile?.nombre_completo ?? "";
-      show("setup", "Tu cuenta está activa. Completa el registro de la cooperativa.");
+      updateDocumentDateState(setupForm);
+      show("setup", "Tu cuenta está activa. Completa el registro de la cooperativa y sus documentos.");
       return;
     }
 
-    const { data: cooperative, error: cooperativeError } = await client
+    const { data: account, error: cooperativeError } = await client
       .from("cooperativas")
-      .select("id,nombre_comercial,estado")
+      .select("id,nombre_comercial,estado,ruc_sin_vencimiento,vigencia_ruc_hasta,vigencia_permiso_alcaldia_hasta")
       .eq("id", profile.cooperativa_id)
       .single();
     if (cooperativeError) throw cooperativeError;
 
-    cooperativeId = cooperative.id;
-    document.querySelector("#cooperativeName").textContent = cooperative.nombre_comercial;
-    const state = document.querySelector("#cooperativeState");
-    state.textContent = cooperative.estado;
-    state.classList.toggle("active", cooperative.estado === "activa");
-    await loadTrips(1);
-    show("dashboard", cooperative.estado === "pendiente"
-      ? "Tu cooperativa está pendiente de aprobación."
-      : message);
+    cooperative = account;
+    document.querySelector("#cooperativeName").textContent = account.nombre_comercial;
+    documentsForm.elements.rucSinVencimiento.checked = account.ruc_sin_vencimiento;
+    documentsForm.elements.vigenciaRuc.value = account.vigencia_ruc_hasta ?? "";
+    documentsForm.elements.vigenciaPermiso.value = account.vigencia_permiso_alcaldia_hasta ?? "";
+    updateDocumentDateState(documentsForm);
+    const authorized = renderAuthorizationState();
+    await loadTrips();
+    if (authorized) await loadTerminals();
+    show("dashboard", message || (authorized
+      ? ""
+      : documentValidity(cooperative)
+        ? "Contacta al equipo de VamonosYa para revisar el estado de autorización."
+        : "Actualiza las vigencias y vuelve a cargar los documentos antes de publicar viajes."));
   }
 
   async function logout() {
     const { error } = await client.auth.signOut({ scope: "local" });
     if (error) throw error;
-    cooperativeId = null;
+    cooperative = null;
     accountButton.textContent = "Acceso cooperativas";
+    resetTripForm();
     show("login", "Sesión cerrada.");
   }
 
@@ -254,6 +419,10 @@
   document.querySelector("#showCooperativeLogin").addEventListener("click", () => {
     if (!busy) show("login");
   });
+
+  for (const form of [setupForm, documentsForm]) {
+    form.elements.rucSinVencimiento.addEventListener("change", () => updateDocumentDateState(form));
+  }
 
   loginForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -292,10 +461,10 @@
       if (error) throw error;
       registrationForm.reset();
       if (data.session) {
-        await loadAccount("Cuenta creada. Completa ahora el registro y los documentos de la cooperativa.");
+        await loadAccount("Cuenta creada. Completa el registro y adjunta los documentos de la cooperativa.");
       } else {
         loginForm.elements.correo.value = payload.email;
-        show("login", "Revisa tu correo, confirma la cuenta y luego inicia sesión para registrar la cooperativa y sus documentos.");
+        show("login", "Revisa tu correo, confirma la cuenta y luego inicia sesión para registrar la cooperativa.");
       }
     }, [submitter]);
   });
@@ -307,33 +476,107 @@
       const values = Object.fromEntries(new FormData(setupForm));
       const user = await currentUser();
       if (!user) throw new Error("Debes iniciar sesión para registrar la cooperativa.");
-      setStatus("Guardando documentos de forma segura…");
       const paths = await uploadDocuments(
         user.id,
         setupForm.elements.documentoRuc.files[0],
         setupForm.elements.permisoAlcaldia.files[0]
       );
+      let registrationResult;
       try {
-        await registerCooperative({
+        registrationResult = await registerCooperative({
           departamento_id: Number(values.departamento),
           razon_social: values.razonSocial.trim(),
           nombre_comercial: values.nombreComercial.trim(),
           ruc: values.ruc.trim(),
           telefono: values.telefono.trim(),
           nombre_responsable: values.nombreResponsable.trim(),
+          ruc_sin_vencimiento: setupForm.elements.rucSinVencimiento.checked,
+          vigencia_ruc_hasta: values.vigenciaRuc || null,
+          vigencia_permiso_alcaldia_hasta: values.vigenciaPermiso,
           ...paths
         });
+        if (!registrationResult?.cooperativa_id) {
+          throw new Error("No se pudo completar el registro de la cooperativa.");
+        }
       } catch (error) {
-        await client.storage.from("cooperative-documents").remove(Object.values(paths));
+        const { error: removeError } = await client.storage.from("cooperative-documents").remove(Object.values(paths));
+        if (removeError) console.error("No se pudieron limpiar documentos de registro:", removeError.message);
         throw error;
       }
       setupForm.reset();
-      await loadAccount("Cooperativa registrada correctamente.");
+      updateDocumentDateState(setupForm);
+      await loadAccount(registrationResult.estado === "activa"
+        ? "Cooperativa registrada y autorizada para administrar sus viajes."
+        : "Cooperativa registrada; actualiza las vigencias declaradas antes de operar.");
     }, [submitter]);
   });
 
-  previous.addEventListener("click", () => run(() => loadTrips(page - 1)));
-  next.addEventListener("click", () => run(() => loadTrips(page + 1)));
+  documentsForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const submitter = event.submitter ?? documentsForm.querySelector("[type=submit]");
+    run(async () => {
+      const values = Object.fromEntries(new FormData(documentsForm));
+      const user = await currentUser();
+      if (!user) throw new Error("Debes iniciar sesión para actualizar los documentos.");
+      const paths = await uploadDocuments(
+        user.id,
+        documentsForm.elements.documentoRuc.files[0],
+        documentsForm.elements.permisoAlcaldia.files[0]
+      );
+      try {
+        const { data, error } = await client.rpc("actualizar_documentos_cooperativa", {
+          p_documento_ruc_path: paths.documento_ruc_path,
+          p_permiso_alcaldia_path: paths.permiso_alcaldia_path,
+          p_ruc_sin_vencimiento: documentsForm.elements.rucSinVencimiento.checked,
+          p_vigencia_ruc_hasta: values.vigenciaRuc || null,
+          p_vigencia_permiso_alcaldia_hasta: values.vigenciaPermiso
+        });
+        if (error) throw error;
+        if (!["activa", "pendiente"].includes(data)) {
+          throw new Error("No se pudo confirmar la actualización de los documentos.");
+        }
+      } catch (error) {
+        const { error: removeError } = await client.storage.from("cooperative-documents").remove(Object.values(paths));
+        if (removeError) console.error("No se pudieron limpiar documentos de actualización:", removeError.message);
+        throw error;
+      }
+      documentsForm.reset();
+      updateDocumentDateState(documentsForm);
+      await loadAccount("Documentos y vigencias actualizados.");
+    }, [submitter]);
+  });
+
+  tripForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!tripForm.reportValidity()) return;
+    const submitter = event.submitter ?? saveTripButton;
+    run(async () => {
+      const values = Object.fromEntries(new FormData(tripForm));
+      setStatus(values.viajeId ? "Guardando los cambios…" : "Publicando el viaje…");
+      const { data, error } = await client.rpc("guardar_viaje", {
+        p_viaje_id: values.viajeId ? Number(values.viajeId) : null,
+        p_terminal_origen_id: Number(values.terminalOrigen),
+        p_terminal_destino_id: Number(values.terminalDestino),
+        p_placa: values.placa.trim(),
+        p_capacidad: Number(values.capacidad),
+        p_nombre_conductor: values.nombreConductor.trim(),
+        p_fecha_servicio: values.fechaServicio,
+        p_hora_salida: values.horaSalida,
+        p_hora_llegada: values.horaLlegada,
+        p_precio: Number(values.precio),
+        p_moneda: values.moneda,
+        p_observaciones: values.observaciones.trim() || null
+      });
+      if (error) throw error;
+      if (data == null) throw new Error("No se pudo guardar el viaje.");
+      resetTripForm();
+      await loadTrips();
+      setStatus("Viaje guardado correctamente.");
+    }, [submitter]);
+  });
+
+  cancelTripEdit.addEventListener("click", resetTripForm);
+  document.querySelector("#refreshCooperativeTrips").addEventListener("click", () => run(loadTrips));
   document.querySelector("#cooperativeLogout").addEventListener("click", () => run(logout));
   document.querySelector("#setupLogout").addEventListener("click", () => run(logout));
 

@@ -4,6 +4,9 @@ const purchaseStatus = document.querySelector("#purchaseStatus");
 const purchaseSummary = document.querySelector("#purchaseTripSummary");
 const purchaseTotal = document.querySelector("#purchaseTotal");
 const startPayment = document.querySelector("#startPayment");
+const seatSelection = document.querySelector("#seatSelection");
+const seatSelectionHelp = document.querySelector("#seatSelectionHelp");
+const availableSeatsElement = document.querySelector("#availableSeats");
 const ticketDialog = document.querySelector("#ticketDialog");
 const ticketStatus = document.querySelector("#ticketStatus");
 const ticketQr = document.querySelector("#ticketQr");
@@ -17,6 +20,12 @@ let selectedTrip = null;
 let paymentConfig = null;
 let currentTicket = null;
 let currentTicketUrl = "";
+let availableSeats = [];
+let selectedSeats = new Set();
+let seatsLoaded = false;
+let paymentEnabled = false;
+let paymentInProgress = false;
+let purchaseRequestId = 0;
 
 function setStatus(element, message = "", error = false) {
   element.textContent = message;
@@ -70,36 +79,117 @@ function updatePurchaseTotal() {
     <small>Tipo de cambio aplicado: C$ ${rate.toFixed(4)} por US$ 1.00</small>`;
 }
 
+function updatePaymentButton() {
+  const quantity = Number(purchaseForm.elements.cantidad.value);
+  startPayment.disabled = !paymentEnabled
+    || paymentInProgress
+    || !seatsLoaded
+    || selectedSeats.size !== quantity;
+}
+
+function renderAvailableSeats() {
+  const quantity = Number(purchaseForm.elements.cantidad.value);
+  availableSeatsElement.replaceChildren(...availableSeats.map((seat) => {
+    const button = document.createElement("button");
+    const selected = selectedSeats.has(seat);
+    button.type = "button";
+    button.className = "seat-button";
+    button.textContent = String(seat);
+    button.setAttribute("aria-label", `Asiento ${seat}`);
+    button.setAttribute("aria-pressed", String(selected));
+    button.disabled = !selected && selectedSeats.size >= quantity;
+    if (selected) button.classList.add("selected");
+    button.addEventListener("click", () => {
+      if (selectedSeats.has(seat)) selectedSeats.delete(seat);
+      else if (selectedSeats.size < quantity) selectedSeats.add(seat);
+      renderAvailableSeats();
+      const count = selectedSeats.size;
+      seatSelectionHelp.textContent = count === quantity
+        ? `${count} asiento${count === 1 ? "" : "s"} seleccionado${count === 1 ? "" : "s"}.`
+        : `Selecciona ${quantity - count} asiento${quantity - count === 1 ? "" : "s"} más.`;
+      updatePaymentButton();
+    });
+    return button;
+  }));
+  if (!availableSeats.length) {
+    seatSelectionHelp.textContent = "No quedan asientos disponibles para este viaje.";
+  } else if (selectedSeats.size !== quantity) {
+    seatSelectionHelp.textContent = `Selecciona ${quantity} asiento${quantity === 1 ? "" : "s"}.`;
+  }
+  updatePaymentButton();
+}
+
+async function loadAvailableSeats(tripId, requestId) {
+  seatsLoaded = false;
+  seatSelection.disabled = true;
+  seatSelection.hidden = false;
+  seatSelectionHelp.textContent = "Cargando asientos disponibles…";
+  availableSeatsElement.replaceChildren();
+  const { data, error } = await window.vamonosyaSupabase.rpc("listar_asientos_disponibles", {
+    p_viaje_id: tripId
+  });
+  if (requestId !== purchaseRequestId) return;
+  if (error) throw error;
+  availableSeats = (data ?? []).map(({ numero_asiento }) => Number(numero_asiento));
+  [...purchaseForm.elements.cantidad.options].forEach((option) => {
+    option.disabled = Number(option.value) > availableSeats.length;
+  });
+  if (availableSeats.length < Number(purchaseForm.elements.cantidad.value)) {
+    purchaseForm.elements.cantidad.value = String(Math.max(1, availableSeats.length));
+    selectedSeats.clear();
+  }
+  seatsLoaded = true;
+  seatSelection.disabled = false;
+  renderAvailableSeats();
+}
+
 async function openPurchase(trip, passengers = 1) {
+  if (paymentInProgress) {
+    if (!purchaseDialog.open) purchaseDialog.showModal();
+    setStatus(purchaseStatus, "Estamos preparando el pago anterior. Espera un momento antes de iniciar otra compra.");
+    return;
+  }
+  const requestId = ++purchaseRequestId;
   selectedTrip = trip;
   purchaseForm.reset();
+  selectedSeats = new Set();
+  availableSeats = [];
+  seatsLoaded = false;
+  paymentEnabled = false;
+  paymentInProgress = false;
   setStatus(purchaseStatus);
   const quantity = Math.max(1, Math.min(Number(passengers), Number(trip.cupos_disponibles), 10));
   purchaseForm.elements.cantidad.value = String(quantity);
   purchaseForm.elements.monedaPago.value = trip.moneda.trim();
-  [...purchaseForm.elements.cantidad.options].forEach((option) => {
-    option.disabled = Number(option.value) > Number(trip.cupos_disponibles);
-  });
   purchaseSummary.innerHTML = `
     <strong>${tripRoute(trip)}</strong>
     <span>${trip.cooperativa} · ${ticketTime.format(new Date(trip.salida))}</span>
-    <span>${money(trip.precio, trip.moneda.trim())} por pasajero · ${trip.cupos_disponibles} cupos</span>`;
-  startPayment.disabled = true;
+    <span>${money(trip.precio, trip.moneda.trim())} por pasajero · placa ${trip.placa} · ${trip.cupos_disponibles} asientos disponibles</span>`;
+  seatSelection.disabled = true;
+  seatSelection.hidden = false;
+  seatSelectionHelp.textContent = "Cargando asientos disponibles…";
+  updatePaymentButton();
   purchaseDialog.showModal();
 
   try {
-    const config = await getPaymentConfig();
+    const [config] = await Promise.all([
+      getPaymentConfig(),
+      loadAvailableSeats(trip.id, requestId)
+    ]);
+    if (requestId !== purchaseRequestId) return;
+    paymentEnabled = Boolean(config.pagos_habilitados);
     updatePurchaseTotal();
-    if (config.pagos_habilitados) {
-      startPayment.disabled = false;
-    } else {
+    updatePaymentButton();
+    if (!paymentEnabled) {
       setStatus(
         purchaseStatus,
         "El formulario está listo. El cobro se habilitará cuando Tilopay apruebe y entregue las credenciales del comercio."
       );
     }
   } catch (error) {
+    if (requestId !== purchaseRequestId) return;
     setStatus(purchaseStatus, error.message || "No se pudo cargar la configuración de pago.", true);
+    seatSelectionHelp.textContent = "No se pudieron cargar los asientos. Cierra y vuelve a abrir el viaje.";
   }
 }
 
@@ -108,13 +198,22 @@ window.addEventListener("vamonosya:purchase", (event) => {
 });
 
 document.querySelector("#closePurchase").addEventListener("click", () => purchaseDialog.close());
-purchaseForm.elements.cantidad.addEventListener("change", updatePurchaseTotal);
+purchaseForm.elements.cantidad.addEventListener("change", () => {
+  selectedSeats.clear();
+  renderAvailableSeats();
+  updatePurchaseTotal();
+});
 purchaseForm.elements.monedaPago.addEventListener("change", updatePurchaseTotal);
 
 purchaseForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!selectedTrip || !purchaseForm.reportValidity()) return;
-  startPayment.disabled = true;
+  if (selectedSeats.size !== Number(purchaseForm.elements.cantidad.value)) {
+    setStatus(purchaseStatus, "Selecciona un asiento distinto por cada pasajero.", true);
+    return;
+  }
+  paymentInProgress = true;
+  updatePaymentButton();
   setStatus(purchaseStatus, "Preparando tu reserva y el pago seguro…");
 
   const digits = purchaseForm.elements.telefono.value.replace(/\D/g, "");
@@ -127,6 +226,7 @@ purchaseForm.addEventListener("submit", async (event) => {
         correo: purchaseForm.elements.correo.value.trim(),
         telefono: phone,
         cantidad: Number(purchaseForm.elements.cantidad.value),
+        asientos: [...selectedSeats].sort((a, b) => a - b),
         moneda_pago: purchaseForm.elements.monedaPago.value,
         direccion: purchaseForm.elements.direccion.value.trim(),
         ciudad: purchaseForm.elements.ciudad.value.trim(),
@@ -146,7 +246,9 @@ purchaseForm.addEventListener("submit", async (event) => {
       error?.context?.body?.error || error.message || "No se pudo iniciar el pago. Inténtalo nuevamente.",
       true
     );
-    startPayment.disabled = !paymentConfig?.pagos_habilitados;
+  } finally {
+    paymentInProgress = false;
+    updatePaymentButton();
   }
 });
 
@@ -202,7 +304,8 @@ async function renderTicket(ticket, verificationOnly = false) {
     detailRow("Cooperativa", ticket.cooperativa),
     detailRow("Salida", ticketTime.format(new Date(ticket.salida))),
     detailRow("Terminal", `${ticket.terminal_origen} → ${ticket.terminal_destino}`),
-    detailRow("Pasajeros", String(ticket.cantidad))
+    detailRow("Pasajeros", String(ticket.cantidad)),
+    detailRow("Asientos", (ticket.asientos ?? []).join(", ") || "No asignados")
   ];
   if (!verificationOnly && ticket.total_pago != null) {
     rows.push(detailRow("Total pagado", money(ticket.total_pago, ticket.moneda_pago)));
@@ -230,14 +333,27 @@ async function loadPaidTicket(orderNumber) {
   });
   if (error) throw error;
   if (!data?.[0]) throw new Error("El pago todavía no ha generado un boleto.");
-  await renderTicket(data[0]);
+  const { data: seatData, error: seatError } = await window.vamonosyaSupabase.rpc("obtener_asientos_boleto", {
+    p_numero_orden: orderNumber,
+    p_clave_consulta: secret
+  });
+  if (seatError) throw seatError;
+  await renderTicket({ ...data[0], asientos: seatData?.[0]?.asientos ?? [] });
 }
 
 async function verifyTicket(token) {
   const { data, error } = await window.vamonosyaSupabase.rpc("verificar_boleto", { p_token: token });
   if (error) throw error;
   if (!data?.[0]) throw new Error("El boleto no existe o fue anulado.");
-  await renderTicket({ ...data[0], token_verificacion: token }, true);
+  const { data: seatData, error: seatError } = await window.vamonosyaSupabase.rpc("verificar_asientos_boleto", {
+    p_token: token
+  });
+  if (seatError) throw seatError;
+  await renderTicket({
+    ...data[0],
+    asientos: seatData?.[0]?.asientos ?? [],
+    token_verificacion: token
+  }, true);
 }
 
 function showPageMessage(message, error = false) {
@@ -286,7 +402,7 @@ async function downloadTicketImage() {
   if (!currentTicket) return;
   const canvas = document.createElement("canvas");
   canvas.width = 1200;
-  canvas.height = 1650;
+  canvas.height = 1780;
   const context = canvas.getContext("2d");
   context.fillStyle = "#f5f7fc";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -308,6 +424,7 @@ async function downloadTicketImage() {
     ["Salida", ticketTime.format(new Date(currentTicket.salida))],
     ["Terminal", `${currentTicket.terminal_origen} → ${currentTicket.terminal_destino}`],
     ["Pasajeros", currentTicket.cantidad],
+    ["Asientos", (currentTicket.asientos ?? []).join(", ") || "No asignados"],
     ["Boleto", currentTicket.numero_boleto]
   ];
   let y = 485;
@@ -319,11 +436,11 @@ async function downloadTicketImage() {
     context.font = "bold 31px Arial";
     y = wrapCanvasText(context, value, 140, y + 43, 920, 40) + 90;
   }
-  context.drawImage(ticketQr, 440, 1130, 320, 320);
+  context.drawImage(ticketQr, 440, 1240, 320, 320);
   context.fillStyle = "#667085";
   context.font = "24px Arial";
   context.textAlign = "center";
-  context.fillText("Presenta este código QR al abordar", 600, 1500);
+  context.fillText("Presenta este código QR al abordar", 600, 1610);
   const link = document.createElement("a");
   link.download = `${currentTicket.numero_boleto}.png`;
   link.href = canvas.toDataURL("image/png");

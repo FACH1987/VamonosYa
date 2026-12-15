@@ -18,6 +18,9 @@ no se almacenan contraseñas ni sesiones en tablas propias.
   departamento y documentos municipales obligatorios en Storage privado.
 - `migrations/20261214000001_ticket_sales.sql`: reservas atómicas, pagos,
   boletos QR, verificación pública y estados de entrega por correo.
+- `migrations/20261215000000_cooperative_trip_seats.sql`: vigencias declaradas,
+  autorización automática por fechas, administración de viajes y asignación
+  exclusiva de asientos.
 - `seed.sql`: cooperativa y viajes ficticios para los próximos 14 días. Se usa
   únicamente en desarrollo.
 
@@ -72,6 +75,29 @@ del documento del RUC y una imagen del permiso de la Alcaldía. Cada archivo pue
 ser JPG, PNG o WebP de hasta 5 MB y queda en el bucket privado
 `cooperative-documents`.
 
+La cooperativa declara la fecha de vencimiento de cada documento, o indica que
+el RUC no vence. La autorización se activa automáticamente cuando esas fechas
+son vigentes; las consultas y compras dejan de ofrecer viajes cuando vence un
+documento, y la cooperativa debe actualizar las fechas y volver a cargar ambos
+archivos. Esta comprobación valida las fechas declaradas y que los archivos
+requeridos sigan almacenados: no usa OCR ni certifica que las imágenes sean
+auténticas. Las cooperativas ya
+registradas deben completar la actualización de documentos antes de volver a
+publicar viajes.
+
+Con documentos vigentes, el panel permite publicar, editar y cancelar viajes,
+indicando terminales de origen y destino, fecha y horarios, placa, capacidad,
+conductor, precio y observaciones. La hora de llegada anterior a la salida se
+interpreta como del día siguiente. Un viaje con ventas, reservas activas o pagos
+en revisión no se puede editar ni cancelar. La cancelación conserva el historial.
+
+La capacidad define los asientos numerados del 1 hasta esa cantidad. Cada
+pasajero selecciona un asiento antes de iniciar el pago; la base de datos bloquea
+la asignación de un asiento mientras exista una reserva activa o un boleto
+pagado. Los asientos se liberan al rechazar o cancelar el pago, y se consideran
+libres al vencer la reserva. Los números también aparecen en el boleto digital
+y el correo.
+
 Mantén también en **Authentication → URL Configuration**:
 
 - Site URL: `https://vamonosya.gueguensedigital.com`
@@ -82,14 +108,20 @@ Funciones RPC disponibles:
 - `buscar_viajes(origen_id, destino_id, fecha, pasajeros)`: consulta pública.
 - `listar_viajes(fecha_desde, limite)`: lista pública de viajes futuros de
   todas las cooperativas activas.
-- `registrar_cooperativa(...)`: crea una cooperativa pendiente para el usuario
-  autenticado por correo.
+- `listar_asientos_disponibles(p_viaje_id)`: consulta los asientos libres.
+- `registrar_cooperativa_verificada(...)`: registra la cooperativa y la activa
+  automáticamente si las vigencias declaradas están al día.
+- `actualizar_documentos_cooperativa(...)`: renueva los archivos y fechas
+  declaradas de una cooperativa existente.
+- `guardar_viaje(...)`, `eliminar_viaje(...)` y
+  `listar_viajes_cooperativa(...)`: administración autenticada de viajes.
 - `generar_viajes_desde_horario(...)`: genera viajes de la cooperativa del
   usuario autenticado.
 
-La aprobación de cooperativas (`estado = 'activa'`) es administrativa y debe
-realizarse desde un entorno seguro, por ejemplo Supabase Studio o un backend con
-secret key. RLS impide que una cooperativa apruebe su propia cuenta.
+La autorización automática descrita aquí no reemplaza la revisión de
+autenticidad documental que pueda requerir la operación legal de la cooperativa.
+RLS y las funciones RPC limitan la administración a la cuenta autenticada de
+cada cooperativa.
 
 ## Pagos y correo de boletos
 
