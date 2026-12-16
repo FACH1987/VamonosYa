@@ -9,7 +9,7 @@ const installButton = document.querySelector("#installButton");
 const supabaseConfig = window.VAMONOSYA_SUPABASE_CONFIG;
 const supabaseClient = window.supabase && supabaseConfig
   ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.publishableKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      auth: { persistSession: true, autoRefreshToken: false, detectSessionInUrl: true }
     })
   : null;
 window.vamonosyaSupabase = supabaseClient;
@@ -219,6 +219,8 @@ const tripTime = new Intl.DateTimeFormat("es-NI", {
   timeStyle: "short"
 });
 let catalogRequest;
+let loadingAllTrips = false;
+const tripsUpdatedKey = "vamonosya-trips-updated";
 
 function showSearchNotice(message, error = false) {
   notice.textContent = message;
@@ -256,7 +258,7 @@ function loadDestinations() {
   return catalogRequest;
 }
 
-function renderTrip(trip) {
+function renderTrip(trip, showCooperative = true) {
   const item = document.createElement("li");
   const routeCell = document.createElement("div");
   const routeTitle = document.createElement("strong");
@@ -295,7 +297,8 @@ function renderTrip(trip) {
   vehicle.textContent = `Placa: ${trip.placa}`;
   availability.textContent = `${trip.cupos_disponibles} asientos disponibles · ${trip.tipo_servicio}`;
   routeCell.append(routeTitle, routeDetails);
-  scheduleCell.append(schedule, cooperative);
+  scheduleCell.append(schedule);
+  if (showCooperative) scheduleCell.append(cooperative);
   details.append(vehicle, availability);
   priceCell.append(priceLabel, priceValue);
   buyButton.type = "button";
@@ -317,15 +320,66 @@ function renderTrip(trip) {
   return item;
 }
 
+function renderCooperativeTrips(cooperativeName, trips, index) {
+  const item = document.createElement("li");
+  const toggle = document.createElement("button");
+  const copy = document.createElement("span");
+  const name = document.createElement("strong");
+  const count = document.createElement("span");
+  const indicator = document.createElement("span");
+  const tripList = document.createElement("ul");
+  const listId = `cooperative-trips-${index}`;
+  item.className = "cooperative-trip-group";
+  toggle.type = "button";
+  toggle.className = "cooperative-trip-toggle";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", listId);
+  copy.className = "cooperative-trip-copy";
+  name.textContent = cooperativeName;
+  count.textContent = `${trips.length} viaje${trips.length === 1 ? "" : "s"} disponible${trips.length === 1 ? "" : "s"}`;
+  indicator.className = "cooperative-trip-indicator";
+  indicator.textContent = "⌄";
+  indicator.setAttribute("aria-hidden", "true");
+  tripList.id = listId;
+  tripList.className = "cooperative-trip-list";
+  tripList.setAttribute("aria-label", `Viajes disponibles de ${cooperativeName}`);
+  tripList.hidden = true;
+  tripList.replaceChildren(...trips.map((trip) => renderTrip(trip, false)));
+  copy.append(name, count);
+  toggle.append(copy, indicator);
+  toggle.addEventListener("click", () => {
+    const expanded = toggle.getAttribute("aria-expanded") === "true";
+    toggle.setAttribute("aria-expanded", String(!expanded));
+    tripList.hidden = expanded;
+  });
+  item.append(toggle, tripList);
+  return item;
+}
+
+function renderTripsByCooperative(trips) {
+  const groupedTrips = new Map();
+  for (const trip of trips) {
+    const cooperativeName = trip.cooperativa?.trim() || "Cooperativa sin nombre";
+    const cooperativeTrips = groupedTrips.get(cooperativeName) ?? [];
+    cooperativeTrips.push(trip);
+    groupedTrips.set(cooperativeName, cooperativeTrips);
+  }
+  return [...groupedTrips.entries()].map(([name, cooperativeTrips], index) => (
+    renderCooperativeTrips(name, cooperativeTrips, index)
+  ));
+}
+
 function showAllTripsNotice(message, error = false) {
   allTripsNotice.textContent = message;
   allTripsNotice.classList.add("visible");
   allTripsNotice.classList.toggle("error", error);
 }
 
-async function loadAllTrips() {
+async function loadAllTrips({ quiet = false } = {}) {
+  if (loadingAllTrips) return;
+  loadingAllTrips = true;
   refreshAllTrips.disabled = true;
-  showAllTripsNotice("Cargando viajes publicados…");
+  if (!quiet) showAllTripsNotice("Cargando viajes publicados…");
   try {
     const { data, error } = await requireSupabase().rpc("listar_viajes", {
       fecha_desde: localToday,
@@ -333,7 +387,7 @@ async function loadAllTrips() {
     });
     if (error) throw error;
     const trips = data ?? [];
-    allTrips.replaceChildren(...trips.map(renderTrip));
+    allTrips.replaceChildren(...renderTripsByCooperative(trips));
     showAllTripsNotice(trips.length
       ? `${trips.length} viaje${trips.length === 1 ? "" : "s"} disponible${trips.length === 1 ? "" : "s"} de todas las cooperativas activas.`
       : "Aún no hay viajes publicados por cooperativas activas.");
@@ -342,6 +396,7 @@ async function loadAllTrips() {
     allTrips.replaceChildren();
     showAllTripsNotice("No se pudieron cargar los viajes. Inténtalo nuevamente.", true);
   } finally {
+    loadingAllTrips = false;
     refreshAllTrips.disabled = false;
   }
 }
@@ -351,6 +406,15 @@ loadDestinations().catch(() => {
 });
 loadAllTrips();
 refreshAllTrips.addEventListener("click", loadAllTrips);
+window.addEventListener("storage", (event) => {
+  if (event.key === tripsUpdatedKey) loadAllTrips({ quiet: true });
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") loadAllTrips({ quiet: true });
+});
+window.setInterval(() => {
+  if (document.visibilityState === "visible") loadAllTrips({ quiet: true });
+}, 30_000);
 
 document.querySelector("#swapButton").addEventListener("click", () => {
   const previousOrigin = origin.value;

@@ -1,0 +1,25 @@
+{
+  "id": "./operadores",
+  "name": "VamonosYa | Portal de operadores",
+  "short_name": "VYa Operadores",
+  "description": "Portal privado para cooperativas de transporte en VamonosYa.",
+  "start_url": "./operadores.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#174be8",
+  "theme_color": "#174be8",
+  "icons": [
+    {
+      "src": "./icons/vamonosya-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/vamonosya-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

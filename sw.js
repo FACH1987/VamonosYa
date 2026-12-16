@@ -1,13 +1,16 @@
-const CACHE_NAME = "vamonosya-shell-v19";
+const CACHE_NAME = "vamonosya-shell-v32";
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./operadores.html",
+  "./operator-loader.js",
   "./styles.css",
   "./supabase-config.js",
   "./script.js",
   "./cooperative.js",
   "./purchase.js",
   "./manifest.webmanifest",
+  "./operadores.webmanifest",
   "./icons/vamonosya.svg",
   "./icons/vamonosya-192.png",
   "./icons/vamonosya-512.png",

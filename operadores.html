@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es" class="operator-standalone">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#174be8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="VamonosYa Operadores">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="description" content="Portal de operadores de VamonosYa.">
+  <title>Portal de operadores | VamonosYa</title>
+  <link rel="canonical" href="https://vamonosya.gueguensedigital.com/operadores.html">
+  <link rel="icon" type="image/svg+xml" href="./icons/vamonosya.svg">
+  <link rel="apple-touch-icon" href="./icons/vamonosya-192.png">
+  <link rel="manifest" href="./operadores.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar operator-topbar">
+    <a class="brand" href="./" aria-label="Volver a VamonosYa">
+      <svg class="brand-icon" viewBox="0 0 48 48" role="img" aria-label="Pin de ubicación con bus en forma de flecha">
+        <path d="M24 45S7.5 29.7 7.5 19.8a16.5 16.5 0 1 1 33 0C40.5 29.7 24 45 24 45Z" fill="#174be8"/>
+        <path d="M24 32.2a12.1 12.1 0 1 0 0-24.2 12.1 12.1 0 0 0 0 24.2Z" fill="#fff"/>
+        <path d="M13.2 17.4c0-2 1.6-3.5 3.6-3.5h8.1c1.7 0 3 1 3.5 2.5l.8 2.2h2.1c1.6 0 2.8 1.3 2.8 2.8v4.1h-2.7a2.8 2.8 0 0 1-5.3 0H20a2.8 2.8 0 0 1-5.3 0h-1.5v-8.1Z" fill="#174be8"/>
+        <path d="M16.8 16.2h7.5c.6 0 1.1.4 1.3 1l.5 1.5h-9.3v-2.5Z" fill="#ff872e"/>
+        <path d="M16.5 22.2h8.7l-2.5-2.3h4.2l2.5 2.3-2.5 2.3h-4.2l2.5-2.3h-8.7Z" fill="#20b66d"/>
+        <circle cx="17.3" cy="25.6" r="1.1" fill="#fff"/>
+        <circle cx="29.5" cy="25.6" r="1.1" fill="#fff"/>
+      </svg>
+      <span class="brand-name">Vamonos<span>Ya</span></span>
+    </a>
+    <div class="topbar-right">
+      <span class="tagline">Portal exclusivo para cooperativas</span>
+      <button class="install-button" id="installOperatorApp" type="button">Instalar portal</button>
+      <button class="account-button operator-registration-shortcut" id="operatorRegistrationShortcut" type="button">Registrar mi cooperativa</button>
+    </div>
+  </header>
+
+  <main class="operator-page">
+    <section class="operator-intro" aria-labelledby="operatorPageTitle">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> Gestión de transporte</span>
+      <h1 id="operatorPageTitle">Portal de operadores</h1>
+      <p>Registra tu cooperativa, publica viajes y administra las sesiones de tus operadores.</p>
+      <p class="operator-install-status" id="operatorInstallStatus" role="status" aria-live="polite" hidden></p>
+    </section>
+    <section class="operator-portal-mount" id="operatorPortalMount" aria-live="polite">
+      <p class="operator-loading">Cargando portal…</p>
+    </section>
+  </main>
+
+  <button id="accountButton" type="button" hidden>Acceso cooperativas</button>
+  <footer>© <span id="operatorYear"></span> VamonosYa · Portal de operadores</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"
+    integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5"
+    crossorigin="anonymous" defer></script>
+  <script src="./supabase-config.js" defer></script>
+  <script src="./operator-loader.js" defer></script>
+</body>
+</html>

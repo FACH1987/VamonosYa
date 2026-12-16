@@ -31,6 +31,12 @@ fotografías del documento del RUC y del permiso municipal son opcionales durant
 el registro y pueden agregarse después; si se adjuntan, deben cargarse ambas con
 sus vigencias. Los archivos se almacenan en un bucket privado de Supabase Storage.
 
+El portal de operadores admite varias sesiones de cooperativas en un mismo
+navegador. Cada cooperativa conserva una cuenta y un correo independientes, y el
+selector de cooperativa activa cambia el cliente autenticado sin cerrar las demás
+sesiones. El acceso exclusivo para operadores está en `operadores.html`; la vista
+pública de pasajeros no muestra controles de cooperativas.
+
 La interfaz usa `supabase-config.js` con la URL del proyecto y su publishable key.
 Esta clave es pública por diseño; el acceso real está limitado por las políticas
 RLS. Nunca agregues una secret key o la clave `service_role` al repositorio.
@@ -48,6 +54,9 @@ El sitio se publica en GitHub Pages automáticamente al subir cambios a la rama
 el service worker y los iconos de instalación.
 
 Dominio configurado: <https://vamonosya.gueguensedigital.com>
+
+Portal privado para cooperativas:
+<https://vamonosya.gueguensedigital.com/operadores.html>
 
 Para conectar el dominio en Porkbun, crea este registro DNS:
 
