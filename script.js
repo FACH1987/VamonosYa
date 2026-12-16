@@ -99,41 +99,62 @@ const destinationPhotos = [
 const collagePhotos = [...document.querySelectorAll(".destination-photo")];
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+function destinationBackground(src) {
+  return `url("${src.replaceAll('"', '\\"')}")`;
+}
+
+collagePhotos.forEach((figure) => {
+  const src = figure.querySelector("img").getAttribute("src");
+  figure.style.setProperty("--destination-image", destinationBackground(src));
+});
+
+function preloadDestinationPhoto(photo) {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.addEventListener("load", () => resolve(photo), { once: true });
+    image.addEventListener("error", () => resolve(null), { once: true });
+    image.src = photo.src;
+  });
+}
+
 if (collagePhotos.length && !reduceMotion.matches) {
-  let rotation = 0;
   const slideDuration = 360;
 
-  destinationPhotos.forEach(({ src }) => {
-    const image = new Image();
-    image.src = src;
-  });
+  Promise.all(destinationPhotos.map(preloadDestinationPhoto)).then((loadedPhotos) => {
+    const availablePhotos = loadedPhotos.filter(Boolean);
+    if (availablePhotos.length < collagePhotos.length) return;
+    let rotation = 0;
 
-  window.setInterval(() => {
-    rotation = (rotation + 1) % destinationPhotos.length;
-    collagePhotos.forEach((figure) => figure.classList.add("is-leaving"));
+    window.setInterval(() => {
+      rotation = (rotation + 1) % availablePhotos.length;
+      collagePhotos.forEach((figure) => figure.classList.add("is-leaving"));
 
-    window.setTimeout(() => {
-      collagePhotos.forEach((figure, index) => {
-        const photo = destinationPhotos[(index + rotation) % destinationPhotos.length];
-        const image = figure.querySelector("img");
-        const source = figure.querySelector(".photo-source");
-        image.src = photo.src;
-        image.alt = photo.alt;
-        figure.querySelector(".destination-name").textContent = photo.name;
-        source.href = photo.source;
-        source.title = photo.credit;
-        source.setAttribute("aria-label", photo.credit);
-        figure.classList.remove("is-leaving");
-        figure.classList.add("is-entering");
-      });
-
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          collagePhotos.forEach((figure) => figure.classList.remove("is-entering"));
+      window.setTimeout(() => {
+        collagePhotos.forEach((figure, index) => {
+          const photo = availablePhotos[(index + rotation) % availablePhotos.length];
+          const image = figure.querySelector("img");
+          const source = figure.querySelector(".photo-source");
+          image.src = photo.src;
+          image.alt = photo.alt;
+          figure.querySelector(".destination-name").textContent = photo.name;
+          source.href = photo.source;
+          source.title = photo.credit;
+          source.setAttribute("aria-label", photo.credit);
+          figure.classList.remove("is-leaving");
+          figure.classList.add("is-entering");
+          window.setTimeout(() => {
+            figure.style.setProperty("--destination-image", destinationBackground(photo.src));
+          }, slideDuration);
         });
-      });
-    }, slideDuration);
-  }, 3000);
+
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            collagePhotos.forEach((figure) => figure.classList.remove("is-entering"));
+          });
+        });
+      }, slideDuration);
+    }, 3000);
+  });
 }
 
 if ("serviceWorker" in navigator) {
