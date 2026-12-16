@@ -101,23 +101,39 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 if (collagePhotos.length && !reduceMotion.matches) {
   let rotation = 0;
+  const slideDuration = 360;
+
+  destinationPhotos.forEach(({ src }) => {
+    const image = new Image();
+    image.src = src;
+  });
 
   window.setInterval(() => {
     rotation = (rotation + 1) % destinationPhotos.length;
-    collagePhotos.forEach((figure, index) => {
-      const photo = destinationPhotos[(index + rotation) % destinationPhotos.length];
-      const image = figure.querySelector("img");
-      const source = figure.querySelector(".photo-source");
-      figure.classList.add("is-updating");
-      image.src = photo.src;
-      image.alt = photo.alt;
-      figure.querySelector(".destination-name").textContent = photo.name;
-      source.href = photo.source;
-      source.title = photo.credit;
-      source.setAttribute("aria-label", photo.credit);
-      window.setTimeout(() => figure.classList.remove("is-updating"), 180);
-    });
-  }, 1000);
+    collagePhotos.forEach((figure) => figure.classList.add("is-leaving"));
+
+    window.setTimeout(() => {
+      collagePhotos.forEach((figure, index) => {
+        const photo = destinationPhotos[(index + rotation) % destinationPhotos.length];
+        const image = figure.querySelector("img");
+        const source = figure.querySelector(".photo-source");
+        image.src = photo.src;
+        image.alt = photo.alt;
+        figure.querySelector(".destination-name").textContent = photo.name;
+        source.href = photo.source;
+        source.title = photo.credit;
+        source.setAttribute("aria-label", photo.credit);
+        figure.classList.remove("is-leaving");
+        figure.classList.add("is-entering");
+      });
+
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          collagePhotos.forEach((figure) => figure.classList.remove("is-entering"));
+        });
+      });
+    }, slideDuration);
+  }, 3000);
 }
 
 if ("serviceWorker" in navigator) {
