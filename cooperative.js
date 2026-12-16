@@ -160,7 +160,13 @@
     return extension;
   }
 
-  async function uploadDocuments(userId, rucDocument, municipalPermit) {
+  async function uploadDocuments(userId, rucDocument, municipalPermit, allowNone = false) {
+    if (allowNone && !rucDocument && !municipalPermit) {
+      return {
+        documento_ruc_path: null,
+        permiso_alcaldia_path: null
+      };
+    }
     const rucExtension = documentExtension(rucDocument, "el documento del RUC");
     const permitExtension = documentExtension(municipalPermit, "el permiso de la Alcaldía");
     const folder = userId;
@@ -218,12 +224,30 @@
 
   function updateDocumentDateState(form) {
     const noExpiry = form.elements.rucSinVencimiento.checked;
+    if (form === setupForm) {
+      const hasRucDocument = Boolean(form.elements.documentoRuc.files[0]);
+      const hasPermit = Boolean(form.elements.permisoAlcaldia.files[0]);
+      form.elements.documentoRuc.required = hasPermit;
+      form.elements.permisoAlcaldia.required = hasRucDocument;
+      form.elements.rucSinVencimiento.disabled = !hasRucDocument;
+      form.elements.vigenciaRuc.disabled = !hasRucDocument || noExpiry;
+      form.elements.vigenciaRuc.required = hasRucDocument && !noExpiry;
+      form.elements.vigenciaPermiso.disabled = !hasPermit;
+      form.elements.vigenciaPermiso.required = hasPermit;
+      if (!hasRucDocument || noExpiry) form.elements.vigenciaRuc.value = "";
+      if (!hasPermit) form.elements.vigenciaPermiso.value = "";
+      return;
+    }
     form.elements.vigenciaRuc.disabled = noExpiry;
     form.elements.vigenciaRuc.required = !noExpiry;
     if (noExpiry) form.elements.vigenciaRuc.value = "";
   }
 
   function documentValidity(data) {
+    const hasRucDocument = Boolean(data.documento_ruc_path);
+    const hasPermit = Boolean(data.permiso_alcaldia_path);
+    if (!hasRucDocument && !hasPermit) return true;
+    if (!hasRucDocument || !hasPermit) return false;
     const { date: today } = localDateParts(new Date());
     const rucValid = data.ruc_sin_vencimiento
       || (data.vigencia_ruc_hasta && data.vigencia_ruc_hasta >= today);
@@ -247,7 +271,9 @@
     const permitExpiry = cooperative.vigencia_permiso_alcaldia_hasta ?? "sin fecha";
     const expirySummary = `Vigencias declaradas — RUC: ${rucExpiry}; permiso: ${permitExpiry}.`;
     authorizationStatus.textContent = authorized
-      ? `Documentos vigentes según las fechas declaradas. ${expirySummary} Ya puedes publicar y administrar viajes.`
+      ? cooperative.documento_ruc_path && cooperative.permiso_alcaldia_path
+        ? `Documentos vigentes según las fechas declaradas. ${expirySummary} Ya puedes publicar y administrar viajes.`
+        : "La cooperativa está activa. Ya puedes publicar y administrar viajes sin adjuntar documentos; puedes agregarlos después."
       : !valid
         ? `${expirySummary} La cooperativa no puede operar hasta actualizar las vigencias declaradas y cargar ambos documentos. La app no certifica su autenticidad.`
         : "La cooperativa no está autorizada para operar. Contacta al equipo de VamonosYa si consideras que se trata de un error.";
@@ -365,13 +391,13 @@
       await loadDepartments();
       setupForm.elements.nombreResponsable.value = profile?.nombre_completo ?? "";
       updateDocumentDateState(setupForm);
-      show("setup", "Tu cuenta está activa. Completa el registro de la cooperativa y sus documentos.");
+      show("setup", "Tu cuenta está activa. Registra la cooperativa; puedes omitir los documentos y agregarlos más adelante.");
       return;
     }
 
     const { data: account, error: cooperativeError } = await client
       .from("cooperativas")
-      .select("id,nombre_comercial,estado,ruc_sin_vencimiento,vigencia_ruc_hasta,vigencia_permiso_alcaldia_hasta")
+      .select("id,nombre_comercial,estado,ruc_sin_vencimiento,vigencia_ruc_hasta,vigencia_permiso_alcaldia_hasta,documento_ruc_path,permiso_alcaldia_path")
       .eq("id", profile.cooperativa_id)
       .single();
     if (cooperativeError) throw cooperativeError;
@@ -423,6 +449,9 @@
   for (const form of [setupForm, documentsForm]) {
     form.elements.rucSinVencimiento.addEventListener("change", () => updateDocumentDateState(form));
   }
+  for (const input of [setupForm.elements.documentoRuc, setupForm.elements.permisoAlcaldia]) {
+    input.addEventListener("change", () => updateDocumentDateState(setupForm));
+  }
 
   loginForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -461,7 +490,7 @@
       if (error) throw error;
       registrationForm.reset();
       if (data.session) {
-        await loadAccount("Cuenta creada. Completa el registro y adjunta los documentos de la cooperativa.");
+        await loadAccount("Cuenta creada. Completa el registro de la cooperativa; puedes omitir los documentos.");
       } else {
         loginForm.elements.correo.value = payload.email;
         show("login", "Revisa tu correo, confirma la cuenta y luego inicia sesión para registrar la cooperativa.");
@@ -479,7 +508,8 @@
       const paths = await uploadDocuments(
         user.id,
         setupForm.elements.documentoRuc.files[0],
-        setupForm.elements.permisoAlcaldia.files[0]
+        setupForm.elements.permisoAlcaldia.files[0],
+        true
       );
       let registrationResult;
       try {
@@ -492,22 +522,27 @@
           nombre_responsable: values.nombreResponsable.trim(),
           ruc_sin_vencimiento: setupForm.elements.rucSinVencimiento.checked,
           vigencia_ruc_hasta: values.vigenciaRuc || null,
-          vigencia_permiso_alcaldia_hasta: values.vigenciaPermiso,
+          vigencia_permiso_alcaldia_hasta: values.vigenciaPermiso || null,
           ...paths
         });
         if (!registrationResult?.cooperativa_id) {
           throw new Error("No se pudo completar el registro de la cooperativa.");
         }
       } catch (error) {
-        const { error: removeError } = await client.storage.from("cooperative-documents").remove(Object.values(paths));
-        if (removeError) console.error("No se pudieron limpiar documentos de registro:", removeError.message);
+        const uploadedPaths = Object.values(paths).filter(Boolean);
+        if (uploadedPaths.length) {
+          const { error: removeError } = await client.storage.from("cooperative-documents").remove(uploadedPaths);
+          if (removeError) console.error("No se pudieron limpiar documentos de registro:", removeError.message);
+        }
         throw error;
       }
       setupForm.reset();
       updateDocumentDateState(setupForm);
-      await loadAccount(registrationResult.estado === "activa"
-        ? "Cooperativa registrada y autorizada para administrar sus viajes."
-        : "Cooperativa registrada; actualiza las vigencias declaradas antes de operar.");
+      await loadAccount(paths.documento_ruc_path
+        ? registrationResult.estado === "activa"
+          ? "Cooperativa registrada y autorizada para administrar sus viajes."
+          : "Cooperativa registrada; revisa las vigencias declaradas antes de operar."
+        : "Cooperativa registrada. Ya puedes publicar viajes y agregar documentos más adelante.");
     }, [submitter]);
   });
 

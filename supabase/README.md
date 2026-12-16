@@ -21,6 +21,8 @@ no se almacenan contraseñas ni sesiones en tablas propias.
 - `migrations/20261215000000_cooperative_trip_seats.sql`: vigencias declaradas,
   autorización automática por fechas, administración de viajes y asignación
   exclusiva de asientos.
+- `migrations/20261215000001_optional_cooperative_documents.sql`: permite el alta
+  sin documentos y conserva la validación conjunta cuando se adjuntan después.
 - `seed.sql`: cooperativa y viajes ficticios para los próximos 14 días. Se usa
   únicamente en desarrollo.
 
@@ -70,22 +72,22 @@ cooperativas activas.
 Las cooperativas se registran mediante Supabase Auth con su correo y contraseña.
 La confirmación de correo permanece activada: después de registrarse, deben abrir
 el enlace recibido y luego iniciar sesión para completar el alta de la
-cooperativa. El alta exige un RUC, el departamento correspondiente, una imagen
-del documento del RUC y una imagen del permiso de la Alcaldía. Cada archivo puede
-ser JPG, PNG o WebP de hasta 5 MB y queda en el bucket privado
+cooperativa. El alta exige un RUC y el departamento correspondiente. Las imágenes
+del documento del RUC y del permiso de la Alcaldía son opcionales y pueden
+agregarse después. Si se adjuntan, deben cargarse ambas; cada archivo puede ser
+JPG, PNG o WebP de hasta 5 MB y queda en el bucket privado
 `cooperative-documents`.
 
-La cooperativa declara la fecha de vencimiento de cada documento, o indica que
-el RUC no vence. La autorización se activa automáticamente cuando esas fechas
-son vigentes; las consultas y compras dejan de ofrecer viajes cuando vence un
-documento, y la cooperativa debe actualizar las fechas y volver a cargar ambos
-archivos. Esta comprobación valida las fechas declaradas y que los archivos
-requeridos sigan almacenados: no usa OCR ni certifica que las imágenes sean
-auténticas. Las cooperativas ya
-registradas deben completar la actualización de documentos antes de volver a
-publicar viajes.
+Cuando adjunta documentos, la cooperativa declara la fecha de vencimiento de
+cada uno o indica que el RUC no vence. La autorización se mantiene cuando esas
+fechas son vigentes; las consultas y compras dejan de ofrecer viajes si un
+documento cargado vence, y la cooperativa debe actualizar las fechas y volver a
+cargar ambos archivos. Esta comprobación valida las fechas declaradas y que los
+archivos sigan almacenados: no usa OCR ni certifica que las imágenes sean
+auténticas. Una cooperativa sin documentos adjuntos puede publicar viajes y
+completar su expediente posteriormente.
 
-Con documentos vigentes, el panel permite publicar, editar y cancelar viajes,
+Con la cooperativa activa, el panel permite publicar, editar y cancelar viajes,
 indicando terminales de origen y destino, fecha y horarios, placa, capacidad,
 conductor, precio y observaciones. La hora de llegada anterior a la salida se
 interpreta como del día siguiente. Un viaje con ventas, reservas activas o pagos
@@ -109,8 +111,8 @@ Funciones RPC disponibles:
 - `listar_viajes(fecha_desde, limite)`: lista pública de viajes futuros de
   todas las cooperativas activas.
 - `listar_asientos_disponibles(p_viaje_id)`: consulta los asientos libres.
-- `registrar_cooperativa_verificada(...)`: registra la cooperativa y la activa
-  automáticamente si las vigencias declaradas están al día.
+- `registrar_cooperativa_verificada(...)`: registra y activa la cooperativa sin
+  documentos, o valida las vigencias cuando se adjuntan durante el alta.
 - `actualizar_documentos_cooperativa(...)`: renueva los archivos y fechas
   declaradas de una cooperativa existente.
 - `guardar_viaje(...)`, `eliminar_viaje(...)` y

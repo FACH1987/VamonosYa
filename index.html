@@ -37,35 +37,21 @@
 
   <main>
     <section class="hero">
+      <section class="destination-gallery" aria-label="Destinos de Nicaragua">
+        <div class="destination-collage">
+          <figure class="destination-photo">
+            <img src="./assets/destinos/granada.jpg" alt="Catedral de Granada, Nicaragua" width="700" height="500">
+            <figcaption>
+              <span class="destination-name">Granada</span>
+              <a class="photo-source" href="https://commons.wikimedia.org/wiki/File:Nicaragua_2017-03-15_(33978834325).jpg" target="_blank" rel="noreferrer" title="Foto: Guillaume Baviere · CC BY-SA 2.0" aria-label="Fuente y licencia: foto de Guillaume Baviere, CC BY-SA 2.0"><span aria-hidden="true">i</span></a>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
       <div class="hero-inner">
         <span class="eyebrow"><span class="eyebrow-dot"></span> Viajar por Nicaragua, ahora es más fácil</span>
         <h1>Tu próximo destino<br>está más cerca.</h1>
         <p class="hero-copy">Consulta libremente viajes de todas las cooperativas, compara horarios<br>y prepárate para decir: ¡Vámonos ya!</p>
-        <section class="destination-gallery" aria-label="Destinos de Nicaragua">
-          <div class="destination-collage">
-            <figure class="destination-photo">
-              <img src="./assets/destinos/granada.jpg" alt="Catedral de Granada, Nicaragua" width="700" height="500">
-              <figcaption>
-                <span class="destination-name">Granada</span>
-                <a class="photo-source" href="https://commons.wikimedia.org/wiki/File:Nicaragua_2017-03-15_(33978834325).jpg" target="_blank" rel="noreferrer" title="Foto: Guillaume Baviere · CC BY-SA 2.0" aria-label="Fuente y licencia: foto de Guillaume Baviere, CC BY-SA 2.0"><span aria-hidden="true">i</span></a>
-              </figcaption>
-            </figure>
-            <figure class="destination-photo">
-              <img src="./assets/destinos/ometepe.jpg" alt="Volcán Concepción en la isla de Ometepe" width="700" height="525">
-              <figcaption>
-                <span class="destination-name">Ometepe</span>
-                <a class="photo-source" href="https://commons.wikimedia.org/wiki/File:Nicaragua_Ometepe_Concepci%C3%B3n_15.jpg" target="_blank" rel="noreferrer" title="Foto: Claude Humbert · CC BY 3.0" aria-label="Fuente y licencia: foto de Claude Humbert, CC BY 3.0"><span aria-hidden="true">i</span></a>
-              </figcaption>
-            </figure>
-            <figure class="destination-photo">
-              <img src="./assets/destinos/san-juan-del-sur.jpg" alt="Playa de San Juan del Sur" width="700" height="502">
-              <figcaption>
-                <span class="destination-name">San Juan del Sur</span>
-                <a class="photo-source" href="https://commons.wikimedia.org/wiki/File:San_juan_del_sur.jpg" target="_blank" rel="noreferrer" title="Foto de Biomedeng · dominio público" aria-label="Fuente: foto de Biomedeng, dominio público"><span aria-hidden="true">i</span></a>
-              </figcaption>
-            </figure>
-          </div>
-        </section>
       </div>
     </section>
 
@@ -231,7 +217,7 @@
     </form>
 
     <form class="coop-form" id="cooperativeSetup" hidden>
-      <p>Completa los datos de la cooperativa y adjunta los documentos vigentes. La autorización se calcula con las fechas declaradas; la app no certifica la autenticidad de las imágenes.</p>
+      <p>Completa los datos de la cooperativa. Los documentos son opcionales: puedes registrarte y publicar viajes sin adjuntarlos, o completar el expediente después. Si los adjuntas, deben ser vigentes; la app no certifica la autenticidad de las imágenes.</p>
       <label>Razón social <input name="razonSocial" autocomplete="organization" maxlength="180" required></label>
       <label>Nombre comercial <input name="nombreComercial" maxlength="150" required></label>
       <label>Departamento del permiso
@@ -240,22 +226,22 @@
         </select>
       </label>
       <label>Número RUC <input name="ruc" maxlength="20" required></label>
-      <label>Vigencia del documento del RUC
+      <label>Vigencia del documento del RUC (si lo adjuntas)
         <input name="vigenciaRuc" type="date">
       </label>
       <label class="coop-checkbox">
         <input name="rucSinVencimiento" type="checkbox">
         El documento del RUC no tiene fecha de vencimiento
       </label>
-      <label>Fotografía del documento donde aparece el RUC
-        <input name="documentoRuc" type="file" accept="image/jpeg,image/png,image/webp" required>
+      <label>Fotografía del documento donde aparece el RUC (opcional)
+        <input name="documentoRuc" type="file" accept="image/jpeg,image/png,image/webp">
       </label>
-      <small>Imagen JPG, PNG o WebP de hasta 5 MB.</small>
-      <label>Vigencia del permiso de la Alcaldía
-        <input name="vigenciaPermiso" type="date" required>
+      <small>Si adjuntas documentos, carga ambos. Imagen JPG, PNG o WebP de hasta 5 MB.</small>
+      <label>Vigencia del permiso de la Alcaldía (si lo adjuntas)
+        <input name="vigenciaPermiso" type="date">
       </label>
-      <label>Fotografía del permiso de la Alcaldía correspondiente
-        <input name="permisoAlcaldia" type="file" accept="image/jpeg,image/png,image/webp" required>
+      <label>Fotografía del permiso de la Alcaldía correspondiente (opcional)
+        <input name="permisoAlcaldia" type="file" accept="image/jpeg,image/png,image/webp">
       </label>
       <small>El permiso debe corresponder al departamento seleccionado. Máximo 5 MB.</small>
       <label>Teléfono <input name="telefono" type="tel" autocomplete="tel" maxlength="30" required></label>

@@ -27,10 +27,10 @@ const destinationPhotos = [
   },
   {
     name: "Ometepe",
-    alt: "Volcán Concepción en la isla de Ometepe",
-    src: "./assets/destinos/ometepe.jpg",
-    source: "https://commons.wikimedia.org/wiki/File:Nicaragua_Ometepe_Concepci%C3%B3n_15.jpg",
-    credit: "Fuente y licencia: foto de Claude Humbert, CC BY 3.0"
+    alt: "Ojo de Agua en Altagracia, isla de Ometepe",
+    src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Ojo_de_Agua_Altagracia.jpg/960px-Ojo_de_Agua_Altagracia.jpg",
+    source: "https://commons.wikimedia.org/wiki/File:Ojo_de_Agua_Altagracia.jpg",
+    credit: "Fuente y licencia: foto de Mat Honan, CC BY 2.0"
   },
   {
     name: "San Juan del Sur",
@@ -41,10 +41,10 @@ const destinationPhotos = [
   },
   {
     name: "Masaya",
-    alt: "Calle en la ciudad de Masaya",
-    src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Masaya_City_Street.jpg/500px-Masaya_City_Street.jpg",
-    source: "https://commons.wikimedia.org/wiki/File:Masaya_City_Street.jpg",
-    credit: "Fuente y licencia: foto de Byralaal, CC BY-SA 4.0"
+    alt: "Mercado de Artesanías de Masaya, en la calle San Miguel",
+    src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Mercado_de_Artesan%C3%ADas_de_Masaya.jpg/960px-Mercado_de_Artesan%C3%ADas_de_Masaya.jpg",
+    source: "https://commons.wikimedia.org/wiki/File:Mercado_de_Artesan%C3%ADas_de_Masaya.jpg",
+    credit: "Fuente y licencia: foto de Chicho96, CC BY-SA 4.0"
   },
   {
     name: "León",
@@ -62,10 +62,10 @@ const destinationPhotos = [
   },
   {
     name: "Matagalpa",
-    alt: "Vista de Matagalpa, Nicaragua",
-    src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Matagalpa%2C_Nicaragua_%2829095488566%29.jpg/500px-Matagalpa%2C_Nicaragua_%2829095488566%29.jpg",
-    source: "https://commons.wikimedia.org/wiki/File:Matagalpa,_Nicaragua_(29095488566).jpg",
-    credit: "Fuente y licencia: foto de Sasha India, CC BY 2.0"
+    alt: "Capilla de Selva Negra, destino turístico en Matagalpa",
+    src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Selvanegrachapel.JPG/960px-Selvanegrachapel.JPG",
+    source: "https://commons.wikimedia.org/wiki/File:Selvanegrachapel.JPG",
+    credit: "Fuente y licencia: foto de Serenityweb1, CC BY 3.0"
   },
   {
     name: "Estelí",
@@ -258,21 +258,46 @@ function loadDestinations() {
 
 function renderTrip(trip) {
   const item = document.createElement("li");
-  const title = document.createElement("strong");
-  const details = document.createElement("span");
+  const routeCell = document.createElement("div");
+  const routeTitle = document.createElement("strong");
+  const routeDetails = document.createElement("span");
+  const scheduleCell = document.createElement("div");
+  const schedule = document.createElement("strong");
+  const cooperative = document.createElement("span");
+  const details = document.createElement("div");
+  const vehicle = document.createElement("span");
+  const availability = document.createElement("span");
+  const priceLabel = document.createElement("span");
+  const priceValue = document.createElement("strong");
+  const priceCell = document.createElement("div");
   const buyButton = document.createElement("button");
   const price = new Intl.NumberFormat("es-NI", {
     style: "currency",
     currency: trip.moneda.trim()
   }).format(trip.precio);
-  title.textContent = `${tripTime.format(new Date(trip.salida))} · ${trip.cooperativa} · ${price}`;
+  item.className = "trip-row";
+  routeCell.className = "trip-row-route";
+  scheduleCell.className = "trip-row-schedule";
+  details.className = "trip-row-meta";
+  priceCell.className = "trip-row-price-cell";
+  schedule.textContent = tripTime.format(new Date(trip.salida));
+  cooperative.textContent = trip.cooperativa;
+  priceLabel.textContent = "Precio";
+  priceValue.textContent = price;
   const route = trip.origen && trip.destino
     ? `${trip.origen} → ${trip.destino}`
     : `${trip.terminal_origen} → ${trip.terminal_destino}`;
   const terminals = trip.origen && trip.destino
-    ? ` · ${trip.terminal_origen} → ${trip.terminal_destino}`
+    ? `${trip.terminal_origen} → ${trip.terminal_destino}`
     : "";
-  details.textContent = `${route}${terminals} · placa ${trip.placa} · ${trip.cupos_disponibles} asientos disponibles · ${trip.tipo_servicio}`;
+  routeTitle.textContent = route;
+  routeDetails.textContent = terminals;
+  vehicle.textContent = `Placa: ${trip.placa}`;
+  availability.textContent = `${trip.cupos_disponibles} asientos disponibles · ${trip.tipo_servicio}`;
+  routeCell.append(routeTitle, routeDetails);
+  scheduleCell.append(schedule, cooperative);
+  details.append(vehicle, availability);
+  priceCell.append(priceLabel, priceValue);
   buyButton.type = "button";
   buyButton.className = "buy-ticket-button";
   buyButton.textContent = "Comprar boleto";
@@ -288,7 +313,7 @@ function renderTrip(trip) {
       }
     }));
   });
-  item.append(title, details, buyButton);
+  item.append(routeCell, scheduleCell, details, priceCell, buyButton);
   return item;
 }
 

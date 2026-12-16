@@ -26,9 +26,10 @@ Function. Incluye QR verificable, descarga PNG, impresión/PDF y enlace para
 compartir. El envío por correo se realiza con Resend; Twilio y WhatsApp no forman
 parte de esta integración.
 
-Para completar el alta, una cooperativa debe indicar su RUC y departamento, y
-adjuntar fotografías del documento del RUC y del permiso municipal. Los archivos
-se almacenan en un bucket privado de Supabase Storage.
+Para completar el alta, una cooperativa debe indicar su RUC y departamento. Las
+fotografías del documento del RUC y del permiso municipal son opcionales durante
+el registro y pueden agregarse después; si se adjuntan, deben cargarse ambas con
+sus vigencias. Los archivos se almacenan en un bucket privado de Supabase Storage.
 
 La interfaz usa `supabase-config.js` con la URL del proyecto y su publishable key.
 Esta clave es pública por diseño; el acceso real está limitado por las políticas
