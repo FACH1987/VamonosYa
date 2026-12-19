@@ -69,10 +69,10 @@ const destinationPhotos = [
   },
   {
     name: "Estelí",
-    alt: "Autobús interlocal en la terminal de Estelí",
-    src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Interlocal_at_COTRAN_Norte%2C_Estel%C3%AD%2C_Nicaragua.jpg/500px-Interlocal_at_COTRAN_Norte%2C_Estel%C3%AD%2C_Nicaragua.jpg",
-    source: "https://commons.wikimedia.org/wiki/File:Interlocal_at_COTRAN_Norte,_Estel%C3%AD,_Nicaragua.jpg",
-    credit: "Fuente y licencia: foto de Gütschow, Mikolai-Alexander, CC BY-SA 4.0"
+    alt: "Cascada de La Estanzuela, destino turístico de Estelí",
+    src: "./assets/destinos/esteli.jpg",
+    source: "",
+    credit: "Imagen turística ilustrativa de Estelí creada para VamonosYa"
   },
   {
     name: "Somoto",
@@ -83,10 +83,10 @@ const destinationPhotos = [
   },
   {
     name: "Rivas",
-    alt: "Escena callejera en Rivas, Nicaragua",
-    src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Rivas%28Nu%29001.jpg/500px-Rivas%28Nu%29001.jpg",
-    source: "https://commons.wikimedia.org/wiki/File:Rivas(Nu)001.jpg",
-    credit: "Fuente: foto de Shoestring, dominio público"
+    alt: "Centro histórico y arquitectura colonial de Rivas, Nicaragua",
+    src: "./assets/destinos/rivas.jpg",
+    source: "",
+    credit: "Imagen turística ilustrativa de Rivas creada para VamonosYa"
   },
   {
     name: "Bluefields",
@@ -137,7 +137,9 @@ if (collagePhotos.length && !reduceMotion.matches) {
           image.src = photo.src;
           image.alt = photo.alt;
           figure.querySelector(".destination-name").textContent = photo.name;
-          source.href = photo.source;
+          source.hidden = !photo.source;
+          if (photo.source) source.href = photo.source;
+          else source.removeAttribute("href");
           source.title = photo.credit;
           source.setAttribute("aria-label", photo.credit);
           figure.classList.remove("is-leaving");

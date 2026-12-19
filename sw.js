@@ -1,4 +1,4 @@
-const CACHE_NAME = "vamonosya-shell-v38";
+const CACHE_NAME = "vamonosya-shell-v39";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -15,7 +15,9 @@ const APP_SHELL = [
   "./icons/vamonosya-192.png",
   "./icons/vamonosya-512.png",
   "./assets/destinos/granada.jpg",
+  "./assets/destinos/esteli.jpg",
   "./assets/destinos/ometepe.jpg",
+  "./assets/destinos/rivas.jpg",
   "./assets/destinos/san-juan-del-sur.jpg"
 ];
 
