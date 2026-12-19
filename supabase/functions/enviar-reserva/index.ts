@@ -161,7 +161,15 @@ Deno.serve(async (request) => {
     });
     const emailResult = await emailResponse.json().catch(() => ({}));
     if (!emailResponse.ok) {
-      throw new Error(String(emailResult.message ?? "El proveedor de correo rechazó el envío."));
+      const providerMessage = String(emailResult.message ?? "El proveedor de correo rechazó el envío.");
+      console.error("Resend rechazó el envío:", providerMessage);
+      if (/api key is invalid/i.test(providerMessage)) {
+        throw new Error("El servicio de correo no tiene una clave válida de Resend.");
+      }
+      if (/domain.*not verified|verify.*domain/i.test(providerMessage)) {
+        throw new Error("El dominio del correo remitente todavía no está verificado en Resend.");
+      }
+      throw new Error(providerMessage);
     }
 
     await supabase.from("compras").update({

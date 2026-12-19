@@ -567,8 +567,14 @@ async function reservationEmailErrorMessage(error) {
     if (status === 404 || details?.code === "NOT_FOUND") {
       return "La función de correo enviar-reserva todavía no está desplegada en Supabase.";
     }
-    if (details?.error) return String(details.error);
-    if (details?.message) return String(details.message);
+    const providerMessage = String(details?.error ?? details?.message ?? "");
+    if (/api key is invalid/i.test(providerMessage)) {
+      return "el servicio de correo no tiene una clave válida de Resend.";
+    }
+    if (/domain.*not verified|verify.*domain/i.test(providerMessage)) {
+      return "el dominio del correo remitente todavía no está verificado en Resend.";
+    }
+    if (providerMessage) return providerMessage;
   }
   return error?.message || "No se pudo enviar el comprobante por correo.";
 }
@@ -675,12 +681,12 @@ cancelReservationButton.addEventListener("click", async () => {
   }
 });
 document.querySelector("#shareReservation").addEventListener("click", async () => {
-  if (!currentReservationUrl || !currentReservation) return;
+  if (!currentReservation) return;
   try {
     const file = await reservationImageFile();
-    const shareData = { files: [file] };
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      await navigator.share(shareData);
+    const imageOnly = { files: [file] };
+    if (navigator.share && navigator.canShare?.(imageOnly)) {
+      await navigator.share(imageOnly);
     } else {
       await downloadReservationImage();
       setStatus(reservationStatus, "La imagen fue descargada. Ya puedes adjuntarla en WhatsApp, Mensajes o correo.");
