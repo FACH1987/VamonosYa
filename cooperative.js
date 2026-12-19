@@ -15,6 +15,8 @@
   const authorizationStatus = document.querySelector("#cooperativeAuthorizationStatus");
   const dashboard = document.querySelector("#cooperativeDashboard");
   const tripsList = document.querySelector("#cooperativeTrips");
+  const reservationsList = document.querySelector("#cooperativeReservations");
+  const refreshReservationsButton = document.querySelector("#refreshCooperativeReservations");
   const tripForm = document.querySelector("#cooperativeTripForm");
   const tripFormTitle = document.querySelector("#cooperativeTripFormTitle");
   const saveTripButton = document.querySelector("#saveCooperativeTrip");
@@ -419,6 +421,7 @@
     }).format(trip.precio);
     title.textContent = `${trip.origen} → ${trip.destino} · ${tripDate.format(new Date(trip.salida))}`;
     const info = [
+      trip.horario_id ? "Se repite diariamente" : "Viaje único",
       `Llegada estimada ${tripDate.format(new Date(trip.llegada_estimada))}`,
       price,
       `placa ${trip.placa}`,
@@ -470,9 +473,104 @@
     }
   }
 
+  function reservationStateLabel(state) {
+    return {
+      reservada: "Pendiente de pago presencial",
+      pagada: "Pago confirmado",
+      abordada: "Abordaje confirmado",
+      cancelada: "Cancelada",
+      expirada: "Expirada"
+    }[state] ?? state;
+  }
+
+  async function manageReservation(reservation, action) {
+    const confirmations = {
+      confirmar_pago: "¿Confirmas que la cooperativa recibió el pago presencial?",
+      cancelar: "¿Quieres cancelar la reserva y liberar sus asientos?",
+      marcar_abordaje: "¿Confirmas que el pasajero abordó el vehículo?"
+    };
+    if (!window.confirm(confirmations[action])) return;
+    const { error } = await client.rpc("gestionar_reserva_presencial", {
+      p_compra_id: reservation.compra_id,
+      p_accion: action
+    });
+    if (error) throw error;
+    await Promise.all([loadReservations(), loadTrips()]);
+    notifyPublicTripsChanged();
+    setStatus(action === "confirmar_pago"
+      ? "Pago presencial confirmado."
+      : action === "marcar_abordaje"
+        ? "Abordaje registrado."
+        : "Reserva cancelada y asientos liberados.");
+  }
+
+  function renderReservation(reservation) {
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    const details = document.createElement("span");
+    const actions = document.createElement("div");
+    actions.className = "coop-actions trip-actions";
+    title.textContent = `${reservation.numero_orden} · ${reservation.origen} → ${reservation.destino}`;
+    const info = [
+      tripDate.format(new Date(reservation.salida)),
+      reservationStateLabel(reservation.estado),
+      `pasajero: ${reservation.nombre_completo}`,
+      `asientos: ${(reservation.asientos ?? []).join(", ") || "liberados"}`,
+      `${reservation.telefono} · ${reservation.correo}`,
+      new Intl.NumberFormat("es-NI", {
+        style: "currency",
+        currency: reservation.moneda.trim()
+      }).format(reservation.total)
+    ];
+    if (reservation.estado === "reservada") {
+      info.push(`vence ${tripDate.format(new Date(reservation.expira_en))}`);
+    }
+    if (reservation.confirmado_en) {
+      info.push(`pago confirmado por ${reservation.confirmado_por_nombre} el ${tripDate.format(new Date(reservation.confirmado_en))}`);
+    }
+    if (reservation.abordado_en) {
+      info.push(`abordaje marcado por ${reservation.abordado_por_nombre} el ${tripDate.format(new Date(reservation.abordado_en))}`);
+    }
+    details.textContent = info.join(" · ");
+
+    const addAction = (label, action, primary = false) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = primary ? "search-button" : "account-button";
+      button.textContent = label;
+      button.addEventListener("click", () => run(() => manageReservation(reservation, action), [button]));
+      actions.append(button);
+    };
+    if (reservation.estado === "reservada") {
+      addAction("Confirmar pago", "confirmar_pago", true);
+      addAction("Cancelar", "cancelar");
+    } else if (reservation.estado === "pagada") {
+      addAction("Marcar abordaje", "marcar_abordaje", true);
+      addAction("Cancelar", "cancelar");
+    }
+
+    item.append(title, details);
+    if (actions.childElementCount) item.append(actions);
+    return item;
+  }
+
+  async function loadReservations() {
+    const { data, error } = await client.rpc("listar_reservas_cooperativa", { p_limite: 200 });
+    if (error) throw error;
+    const reservations = data ?? [];
+    reservationsList.replaceChildren(...reservations.map(renderReservation));
+    if (!reservations.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "Todavía no hay reservas presenciales para los próximos viajes.";
+      reservationsList.append(empty);
+    }
+  }
+
   function beginTripEdit(trip) {
     tripForm.hidden = false;
     tripForm.elements.viajeId.value = String(trip.id);
+    tripForm.elements.horarioId.value = trip.horario_id ? String(trip.horario_id) : "";
+    tripForm.elements.repetirDiariamente.checked = Boolean(trip.horario_id);
     tripForm.elements.terminalOrigen.value = String(trip.terminal_origen_id);
     tripForm.elements.terminalDestino.value = String(trip.terminal_destino_id);
     tripForm.elements.fechaServicio.value = trip.fecha_servicio;
@@ -493,6 +591,10 @@
   function resetTripForm() {
     tripForm.reset();
     tripForm.elements.viajeId.value = "";
+    tripForm.elements.horarioId.value = "";
+    tripForm.elements.repetirDiariamente.checked = true;
+    const { date: today } = localDateParts(new Date());
+    tripForm.elements.fechaServicio.value = today;
     tripFormTitle.textContent = "Publicar un viaje";
     saveTripButton.textContent = "Publicar viaje";
     cancelTripEdit.hidden = true;
@@ -538,7 +640,7 @@
     documentsForm.elements.vigenciaPermiso.value = account.vigencia_permiso_alcaldia_hasta ?? "";
     updateDocumentDateState(documentsForm);
     const authorized = renderAuthorizationState();
-    await loadTrips();
+    await Promise.all([loadTrips(), loadReservations()]);
     if (authorized) await loadTerminals();
     show("dashboard", message || (authorized
       ? ""
@@ -759,7 +861,9 @@
     run(async () => {
       const values = Object.fromEntries(new FormData(tripForm));
       setStatus(values.viajeId ? "Guardando los cambios…" : "Publicando el viaje…");
-      const { data, error } = await client.rpc("guardar_viaje", {
+      const recurring = tripForm.elements.repetirDiariamente.checked;
+      const rpcName = recurring ? "guardar_horario_diario" : "guardar_viaje";
+      const payload = {
         p_viaje_id: values.viajeId ? Number(values.viajeId) : null,
         p_terminal_origen_id: Number(values.terminalOrigen),
         p_terminal_destino_id: Number(values.terminalDestino),
@@ -772,18 +876,25 @@
         p_precio: Number(values.precio),
         p_moneda: values.moneda,
         p_observaciones: values.observaciones.trim() || null
-      });
+      };
+      if (recurring) {
+        payload.p_horario_id = values.horarioId ? Number(values.horarioId) : null;
+      }
+      const { data, error } = await client.rpc(rpcName, payload);
       if (error) throw error;
       if (data == null) throw new Error("No se pudo guardar el viaje.");
       resetTripForm();
       await loadTrips();
       notifyPublicTripsChanged();
-      setStatus("Viaje guardado correctamente y publicado en la app.");
+      setStatus(recurring
+        ? "Horario diario guardado. El viaje se publicará automáticamente cada día."
+        : "Viaje guardado correctamente y publicado en la app.");
     }, [submitter]);
   });
 
   cancelTripEdit.addEventListener("click", resetTripForm);
   document.querySelector("#refreshCooperativeTrips").addEventListener("click", () => run(loadTrips));
+  refreshReservationsButton.addEventListener("click", () => run(loadReservations, [refreshReservationsButton]));
   document.querySelector("#addCooperativeSession").addEventListener("click", addExistingSession);
   sessionSelect.addEventListener("change", (event) => {
     run(async () => {
@@ -832,9 +943,11 @@
           await activateSession(session.id);
           restored = true;
           break;
-        } catch {
-          sessions = sessions.filter((stored) => stored.id !== session.id);
-          sessionClients.delete(session.id);
+        } catch (error) {
+          // Un fallo de red o un token temporalmente vencido no significa que la
+          // cooperativa haya sido eliminada. Conserva el registro para que el
+          // operador pueda volver a iniciar sesión con la misma cuenta.
+          console.warn("No se pudo restaurar una sesión de cooperativa:", error.message);
         }
       }
     }
@@ -849,6 +962,8 @@
       ? sessions.length > 1 ? "Mis cooperativas" : "Mi cooperativa"
       : "Acceso cooperativas";
   }
+
+  resetTripForm();
 
   initializeSessionManager()
     .then(() => {

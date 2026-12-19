@@ -304,6 +304,7 @@
 
       <form class="coop-form trip-management-form" id="cooperativeTripForm" hidden>
         <input name="viajeId" type="hidden">
+        <input name="horarioId" type="hidden">
         <h3 id="cooperativeTripFormTitle">Publicar un viaje</h3>
         <div class="trip-form-grid">
           <label>Origen
@@ -314,6 +315,13 @@
           </label>
           <label>Fecha de salida
             <input name="fechaServicio" type="date" required>
+          </label>
+          <label class="trip-form-full trip-repeat-option">
+            <input name="repetirDiariamente" type="checkbox" checked>
+            <span>
+              <strong>Disponible todos los días</strong>
+              <small>Se publicará automáticamente el mismo viaje con la fecha correspondiente a cada día.</small>
+            </span>
           </label>
           <label>Placa del vehículo
             <input name="placa" maxlength="20" autocomplete="off" required>
@@ -353,6 +361,13 @@
       <ul class="trip-results" id="cooperativeTrips"></ul>
       <div class="coop-actions">
         <button class="account-button" type="button" id="refreshCooperativeTrips">Actualizar viajes</button>
+      </div>
+
+      <h3>Reservas presenciales</h3>
+      <p class="operator-reservation-help">Confirma el pago recibido antes de permitir el abordaje. Las reservas sin pagar se liberan 30 minutos antes de la salida.</p>
+      <ul class="trip-results" id="cooperativeReservations"></ul>
+      <div class="coop-actions">
+        <button class="account-button" type="button" id="refreshCooperativeReservations">Actualizar reservas</button>
         <button class="account-button" type="button" id="cooperativeLogout">Cerrar sesión</button>
       </div>
     </section>
@@ -361,8 +376,8 @@
   <dialog class="purchase-dialog" id="purchaseDialog" aria-labelledby="purchaseTitle">
     <header class="coop-heading">
       <div>
-        <span class="coop-kicker">COMPRA SEGURA</span>
-        <h2 id="purchaseTitle">Compra tu boleto</h2>
+        <span class="coop-kicker">RESERVA DE ASIENTOS</span>
+        <h2 id="purchaseTitle">Reserva y paga presencialmente</h2>
       </div>
       <button class="dialog-close" type="button" id="closePurchase" aria-label="Cerrar">×</button>
     </header>
@@ -410,50 +425,36 @@
           <p id="seatSelectionHelp" aria-live="polite">Cargando asientos disponibles…</p>
           <div class="seat-grid" id="availableSeats"></div>
         </fieldset>
-        <label>Moneda de pago
-          <select name="monedaPago" required>
-            <option value="NIO">Córdobas (NIO)</option>
-            <option value="USD">Dólares (USD)</option>
-          </select>
-        </label>
       </div>
-      <fieldset class="billing-fields">
-        <legend>Datos de facturación requeridos por el procesador</legend>
-        <div class="form-grid two-columns">
-          <label class="full-width">Dirección
-            <input name="direccion" autocomplete="street-address" maxlength="250" required>
-          </label>
-          <label>Ciudad o municipio
-            <input name="ciudad" autocomplete="address-level2" maxlength="100" required>
-          </label>
-          <label>Departamento
-            <select name="departamento" autocomplete="address-level1" required>
-              <option value="">Selecciona</option>
-              <option value="NI-BO">Boaco</option>
-              <option value="NI-CA">Carazo</option>
-              <option value="NI-CI">Chinandega</option>
-              <option value="NI-CO">Chontales</option>
-              <option value="NI-ES">Estelí</option>
-              <option value="NI-GR">Granada</option>
-              <option value="NI-JI">Jinotega</option>
-              <option value="NI-LE">León</option>
-              <option value="NI-MD">Madriz</option>
-              <option value="NI-MN">Managua</option>
-              <option value="NI-MS">Masaya</option>
-              <option value="NI-MT">Matagalpa</option>
-              <option value="NI-NS">Nueva Segovia</option>
-              <option value="NI-SJ">Río San Juan</option>
-              <option value="NI-RI">Rivas</option>
-              <option value="NI-AN">Costa Caribe Norte</option>
-              <option value="NI-AS">Costa Caribe Sur</option>
-            </select>
-          </label>
-        </div>
-      </fieldset>
       <div class="purchase-total" id="purchaseTotal" aria-live="polite"></div>
-      <p class="payment-note">La tarjeta se ingresará en la página segura de Tilopay. VamonosYa no almacena los datos de tu tarjeta.</p>
-      <button class="search-button" id="startPayment" type="submit">Continuar al pago seguro</button>
+      <p class="payment-note in-person-payment-note"><strong>Reserva sin pagar. Debes pagar presencialmente.</strong> La reserva se libera 30 minutos antes de la salida si la cooperativa no confirma el pago.</p>
+      <button class="search-button" id="startPayment" type="submit">Reservar asiento</button>
     </form>
+  </dialog>
+
+  <dialog class="ticket-dialog" id="reservationDialog" aria-labelledby="reservationTitle">
+    <header class="coop-heading no-print">
+      <div>
+        <span class="coop-kicker">RESERVA PRESENCIAL</span>
+        <h2 id="reservationTitle">Tu asiento está reservado</h2>
+      </div>
+      <button class="dialog-close" type="button" id="closeReservation" aria-label="Cerrar">×</button>
+    </header>
+    <article class="ticket-card reservation-card">
+      <div class="ticket-brand">Vamonos<span>Ya</span></div>
+      <div class="ticket-validity" id="reservationValidity">Reserva sin pagar</div>
+      <h3 id="reservationRoute"></h3>
+      <dl class="ticket-details" id="reservationDetails"></dl>
+      <canvas id="reservationQr" width="220" height="220" aria-label="Código QR de la reserva"></canvas>
+      <p class="reservation-warning" id="reservationWarning"><strong>Reserva sin pagar. Debes pagar presencialmente.</strong></p>
+    </article>
+    <p class="coop-status" id="reservationStatus" role="status" aria-live="polite"></p>
+    <div class="ticket-actions no-print">
+      <button class="account-button" type="button" id="cancelReservation">Cancelar reserva</button>
+      <button class="account-button" type="button" id="emailReservation">Enviar por correo</button>
+      <button class="account-button" type="button" id="downloadReservation">Descargar imagen</button>
+      <button class="account-button" type="button" id="shareReservation">Compartir imagen</button>
+    </div>
   </dialog>
 
   <dialog class="ticket-dialog" id="ticketDialog" aria-labelledby="ticketTitle">

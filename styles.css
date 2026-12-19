@@ -654,6 +654,13 @@ h1 {
 .purchase-total strong { color: var(--blue); font-size: 21px; }
 .purchase-total small { grid-column: 1 / -1; color: var(--muted); }
 .payment-note { margin: -5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.in-person-payment-note {
+  padding: 12px;
+  color: #754c00;
+  background: #fff7df;
+  border: 1px solid #f2d58a;
+  border-radius: 10px;
+}
 .purchase-form > .search-button { width: 100%; }
 
 .ticket-dialog { width: min(560px, calc(100% - 28px)); }
@@ -696,7 +703,9 @@ h1 {
 .ticket-details { display: grid; grid-template-columns: 120px 1fr; gap: 8px 13px; margin: 0; }
 .ticket-details dt { color: var(--muted); font-size: 12px; }
 .ticket-details dd { margin: 0; font-size: 13px; font-weight: 750; }
-#ticketQr { width: 190px; height: 190px; display: block; margin: 24px auto 10px; }
+#ticketQr, #reservationQr { width: 190px; height: 190px; display: block; margin: 24px auto 10px; }
+.reservation-warning { margin: 18px 0 0; color: #754c00; text-align: center; }
+.operator-reservation-help { margin-top: -5px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .ticket-number { display: block; text-align: center; letter-spacing: 1px; }
 .ticket-card > small { display: block; margin-top: 9px; color: var(--muted); text-align: center; line-height: 1.4; }
 .ticket-actions { display: flex; flex-wrap: wrap; gap: 9px; padding: 0 22px 22px; }
@@ -811,6 +820,20 @@ h1 {
   gap: 12px;
 }
 .trip-form-full { grid-column: 1 / -1; }
+.trip-repeat-option {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #d8e2f0;
+  border-radius: 10px;
+  background: var(--blue-soft);
+  cursor: pointer;
+}
+.trip-repeat-option input { width: auto; margin-top: 3px; }
+.trip-repeat-option span { display: grid; gap: 3px; }
+.trip-repeat-option small { font-weight: 500; color: var(--muted); }
 .trip-actions { margin-top: 0; }
 .trip-actions button { min-height: 38px; padding: 8px 13px; }
 .trip-actions button:last-child { margin-left: 0; }

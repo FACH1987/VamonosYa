@@ -10,6 +10,12 @@ const availableSeatsElement = document.querySelector("#availableSeats");
 const ticketDialog = document.querySelector("#ticketDialog");
 const ticketStatus = document.querySelector("#ticketStatus");
 const ticketQr = document.querySelector("#ticketQr");
+const reservationDialog = document.querySelector("#reservationDialog");
+const reservationStatus = document.querySelector("#reservationStatus");
+const reservationQr = document.querySelector("#reservationQr");
+const cancelReservationButton = document.querySelector("#cancelReservation");
+const emailReservationButton = document.querySelector("#emailReservation");
+const downloadReservationButton = document.querySelector("#downloadReservation");
 const ticketTime = new Intl.DateTimeFormat("es-NI", {
   timeZone: "America/Managua",
   dateStyle: "full",
@@ -17,15 +23,17 @@ const ticketTime = new Intl.DateTimeFormat("es-NI", {
 });
 
 let selectedTrip = null;
-let paymentConfig = null;
 let currentTicket = null;
 let currentTicketUrl = "";
+let currentReservation = null;
+let currentReservationUrl = "";
 let availableSeats = [];
 let selectedSeats = new Set();
 let seatsLoaded = false;
-let paymentEnabled = false;
 let paymentInProgress = false;
 let purchaseRequestId = 0;
+let seatAvailabilityTimer = null;
+let seatRefreshInProgress = false;
 
 function setStatus(element, message = "", error = false) {
   element.textContent = message;
@@ -45,44 +53,20 @@ function tripRoute(trip) {
     : `${trip.terminal_origen} → ${trip.terminal_destino}`;
 }
 
-async function getPaymentConfig() {
-  if (paymentConfig) return paymentConfig;
-  const client = window.vamonosyaSupabase;
-  if (!client) throw new Error("No se pudo cargar la conexión de pagos.");
-  const { data, error } = await client.rpc("obtener_configuracion_pago");
-  if (error) throw error;
-  paymentConfig = data?.[0];
-  if (!paymentConfig) throw new Error("No se encontró la configuración de pagos.");
-  return paymentConfig;
-}
-
-function convertedTotal() {
-  if (!selectedTrip || !paymentConfig) return null;
-  const quantity = Number(purchaseForm.elements.cantidad.value);
-  const paymentCurrency = purchaseForm.elements.monedaPago.value;
-  const baseCurrency = selectedTrip.moneda.trim();
-  const baseTotal = Number(selectedTrip.precio) * quantity;
-  const rate = Number(paymentConfig.tipo_cambio_nio_usd);
-  if (paymentCurrency === baseCurrency) return baseTotal;
-  return baseCurrency === "NIO" ? baseTotal / rate : baseTotal * rate;
-}
-
 function updatePurchaseTotal() {
-  if (!selectedTrip || !paymentConfig) return;
-  const currency = purchaseForm.elements.monedaPago.value;
-  const total = convertedTotal();
+  if (!selectedTrip) return;
+  const currency = selectedTrip.moneda.trim();
   const quantity = Number(purchaseForm.elements.cantidad.value);
-  const rate = Number(paymentConfig.tipo_cambio_nio_usd);
+  const total = Number(selectedTrip.precio) * quantity;
   purchaseTotal.innerHTML = `
-    <span>Total por ${quantity} pasajero${quantity === 1 ? "" : "s"}</span>
+    <span>Total a pagar presencialmente por ${quantity} pasajero${quantity === 1 ? "" : "s"}</span>
     <strong>${money(total, currency)}</strong>
-    <small>Tipo de cambio aplicado: C$ ${rate.toFixed(4)} por US$ 1.00</small>`;
+    <small>La cooperativa confirmará el pago antes del abordaje.</small>`;
 }
 
 function updatePaymentButton() {
   const quantity = Number(purchaseForm.elements.cantidad.value);
-  startPayment.disabled = !paymentEnabled
-    || paymentInProgress
+  startPayment.disabled = paymentInProgress
     || !seatsLoaded
     || selectedSeats.size !== quantity;
 }
@@ -119,18 +103,24 @@ function renderAvailableSeats() {
   updatePaymentButton();
 }
 
-async function loadAvailableSeats(tripId, requestId) {
-  seatsLoaded = false;
-  seatSelection.disabled = true;
-  seatSelection.hidden = false;
-  seatSelectionHelp.textContent = "Cargando asientos disponibles…";
-  availableSeatsElement.replaceChildren();
+async function loadAvailableSeats(tripId, requestId, { quiet = false } = {}) {
+  if (!quiet) {
+    seatsLoaded = false;
+    seatSelection.disabled = true;
+    seatSelection.hidden = false;
+    seatSelectionHelp.textContent = "Cargando asientos disponibles…";
+    availableSeatsElement.replaceChildren();
+  }
   const { data, error } = await window.vamonosyaSupabase.rpc("listar_asientos_disponibles", {
     p_viaje_id: tripId
   });
   if (requestId !== purchaseRequestId) return;
   if (error) throw error;
   availableSeats = (data ?? []).map(({ numero_asiento }) => Number(numero_asiento));
+  const availableSeatNumbers = new Set(availableSeats);
+  const previousSelectionSize = selectedSeats.size;
+  selectedSeats = new Set([...selectedSeats].filter((seat) => availableSeatNumbers.has(seat)));
+  const removedSelectedSeat = selectedSeats.size < previousSelectionSize;
   [...purchaseForm.elements.cantidad.options].forEach((option) => {
     option.disabled = Number(option.value) > availableSeats.length;
   });
@@ -141,26 +131,51 @@ async function loadAvailableSeats(tripId, requestId) {
   seatsLoaded = true;
   seatSelection.disabled = false;
   renderAvailableSeats();
+  if (removedSelectedSeat) {
+    seatSelectionHelp.textContent = "Uno de tus asientos acaba de ser reservado. Elige otro disponible.";
+  }
+}
+
+function stopSeatAvailabilityRefresh() {
+  if (seatAvailabilityTimer !== null) {
+    window.clearInterval(seatAvailabilityTimer);
+    seatAvailabilityTimer = null;
+  }
+}
+
+function startSeatAvailabilityRefresh() {
+  stopSeatAvailabilityRefresh();
+  seatAvailabilityTimer = window.setInterval(async () => {
+    if (!purchaseDialog.open || !selectedTrip || paymentInProgress || seatRefreshInProgress) return;
+    const requestId = purchaseRequestId;
+    seatRefreshInProgress = true;
+    try {
+      await loadAvailableSeats(selectedTrip.id, requestId, { quiet: true });
+    } catch (error) {
+      console.error("No se pudo actualizar la disponibilidad de asientos:", error.message);
+    } finally {
+      seatRefreshInProgress = false;
+    }
+  }, 5_000);
 }
 
 async function openPurchase(trip, passengers = 1) {
   if (paymentInProgress) {
     if (!purchaseDialog.open) purchaseDialog.showModal();
-    setStatus(purchaseStatus, "Estamos preparando el pago anterior. Espera un momento antes de iniciar otra compra.");
+    setStatus(purchaseStatus, "Estamos preparando la reserva anterior. Espera un momento.");
     return;
   }
+  stopSeatAvailabilityRefresh();
   const requestId = ++purchaseRequestId;
   selectedTrip = trip;
   purchaseForm.reset();
   selectedSeats = new Set();
   availableSeats = [];
   seatsLoaded = false;
-  paymentEnabled = false;
   paymentInProgress = false;
   setStatus(purchaseStatus);
   const quantity = Math.max(1, Math.min(Number(passengers), Number(trip.cupos_disponibles), 10));
   purchaseForm.elements.cantidad.value = String(quantity);
-  purchaseForm.elements.monedaPago.value = trip.moneda.trim();
   purchaseSummary.innerHTML = `
     <strong>${tripRoute(trip)}</strong>
     <span>${trip.cooperativa} · ${ticketTime.format(new Date(trip.salida))}</span>
@@ -172,23 +187,14 @@ async function openPurchase(trip, passengers = 1) {
   purchaseDialog.showModal();
 
   try {
-    const [config] = await Promise.all([
-      getPaymentConfig(),
-      loadAvailableSeats(trip.id, requestId)
-    ]);
+    await loadAvailableSeats(trip.id, requestId);
     if (requestId !== purchaseRequestId) return;
-    paymentEnabled = Boolean(config.pagos_habilitados);
     updatePurchaseTotal();
     updatePaymentButton();
-    if (!paymentEnabled) {
-      setStatus(
-        purchaseStatus,
-        "El formulario está listo. El cobro se habilitará cuando Tilopay apruebe y entregue las credenciales del comercio."
-      );
-    }
+    startSeatAvailabilityRefresh();
   } catch (error) {
     if (requestId !== purchaseRequestId) return;
-    setStatus(purchaseStatus, error.message || "No se pudo cargar la configuración de pago.", true);
+    setStatus(purchaseStatus, error.message || "No se pudieron cargar los asientos disponibles.", true);
     seatSelectionHelp.textContent = "No se pudieron cargar los asientos. Cierra y vuelve a abrir el viaje.";
   }
 }
@@ -198,13 +204,15 @@ window.addEventListener("vamonosya:purchase", (event) => {
 });
 
 document.querySelector("#closePurchase").addEventListener("click", () => purchaseDialog.close());
+purchaseDialog.addEventListener("close", () => {
+  stopSeatAvailabilityRefresh();
+  purchaseRequestId += 1;
+});
 purchaseForm.elements.cantidad.addEventListener("change", () => {
   selectedSeats.clear();
   renderAvailableSeats();
   updatePurchaseTotal();
 });
-purchaseForm.elements.monedaPago.addEventListener("change", updatePurchaseTotal);
-
 purchaseForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!selectedTrip || !purchaseForm.reportValidity()) return;
@@ -214,38 +222,42 @@ purchaseForm.addEventListener("submit", async (event) => {
   }
   paymentInProgress = true;
   updatePaymentButton();
-  setStatus(purchaseStatus, "Preparando tu reserva y el pago seguro…");
+  setStatus(purchaseStatus, "Reservando tus asientos…");
 
   const digits = purchaseForm.elements.telefono.value.replace(/\D/g, "");
   const phone = `${purchaseForm.elements.codigoPais.value}${digits}`;
   try {
-    const { data, error } = await window.vamonosyaSupabase.functions.invoke("crear-pago", {
-      body: {
-        viaje_id: selectedTrip.id,
-        nombre_completo: purchaseForm.elements.nombreCompleto.value.trim(),
-        correo: purchaseForm.elements.correo.value.trim(),
-        telefono: phone,
-        cantidad: Number(purchaseForm.elements.cantidad.value),
-        asientos: [...selectedSeats].sort((a, b) => a - b),
-        moneda_pago: purchaseForm.elements.monedaPago.value,
-        direccion: purchaseForm.elements.direccion.value.trim(),
-        ciudad: purchaseForm.elements.ciudad.value.trim(),
-        departamento: purchaseForm.elements.departamento.value
-      }
+    const { data, error } = await window.vamonosyaSupabase.rpc("crear_reserva_presencial", {
+      p_viaje_id: selectedTrip.id,
+      p_nombre_completo: purchaseForm.elements.nombreCompleto.value.trim(),
+      p_correo: purchaseForm.elements.correo.value.trim(),
+      p_telefono: phone,
+      p_cantidad: Number(purchaseForm.elements.cantidad.value),
+      p_asientos: [...selectedSeats].sort((a, b) => a - b)
     });
     if (error) throw error;
-    if (!data?.checkout_url || !data?.numero_orden || !data?.clave_consulta) {
-      throw new Error(data?.error || "El procesador no devolvió el enlace de pago.");
+    const reservation = data?.[0];
+    if (!reservation?.numero_orden || !reservation?.clave_consulta) {
+      throw new Error("No se pudo generar el comprobante de reserva.");
     }
-    sessionStorage.setItem(`vamonosya:compra:${data.numero_orden}`, data.clave_consulta);
-    window.location.assign(data.checkout_url);
+    sessionStorage.setItem(`vamonosya:reserva:${reservation.numero_orden}`, reservation.clave_consulta);
+    purchaseDialog.close();
+    await loadReservation(reservation.numero_orden, reservation.clave_consulta);
+    await sendReservationEmail();
+    window.localStorage.setItem("vamonosya-trips-updated", String(Date.now()));
   } catch (error) {
-    console.error("No se pudo iniciar el pago:", error);
+    console.error("No se pudo crear la reserva:", error);
     setStatus(
       purchaseStatus,
-      error?.context?.body?.error || error.message || "No se pudo iniciar el pago. Inténtalo nuevamente.",
+      error.message || "No se pudo crear la reserva. Inténtalo nuevamente.",
       true
     );
+    if (selectedTrip && purchaseDialog.open) {
+      const requestId = purchaseRequestId;
+      loadAvailableSeats(selectedTrip.id, requestId, { quiet: true }).catch((refreshError) => {
+        console.error("No se pudieron recargar los asientos:", refreshError.message);
+      });
+    }
   } finally {
     paymentInProgress = false;
     updatePaymentButton();
@@ -260,7 +272,7 @@ function detailRow(term, description) {
   return [dt, dd];
 }
 
-async function drawQr(url) {
+async function drawQr(url, canvas = ticketQr) {
   if (typeof window.QRCode !== "function") throw new Error("No se pudo cargar el generador QR.");
   const holder = document.createElement("div");
   new window.QRCode(holder, {
@@ -279,9 +291,75 @@ async function drawQr(url) {
       generated.addEventListener("error", reject, { once: true });
     });
   }
-  const context = ticketQr.getContext("2d");
-  context.clearRect(0, 0, ticketQr.width, ticketQr.height);
-  context.drawImage(generated, 0, 0, ticketQr.width, ticketQr.height);
+  const context = canvas.getContext("2d");
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(generated, 0, 0, canvas.width, canvas.height);
+}
+
+function reservationStateLabel(state) {
+  return {
+    reservada: "Reserva sin pagar",
+    pagada: "Pago presencial confirmado",
+    abordada: "Pasajero abordó",
+    cancelada: "Reserva cancelada",
+    expirada: "Reserva expirada"
+  }[state] ?? `Reserva ${state}`;
+}
+
+async function renderReservation(reservation) {
+  currentReservation = reservation;
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.searchParams.set("reserva", reservation.numero_orden);
+  url.searchParams.set("clave", reservation.clave_consulta);
+  url.hash = "";
+  currentReservationUrl = url.toString();
+
+  document.querySelector("#reservationRoute").textContent = `${reservation.origen} → ${reservation.destino}`;
+  const validity = document.querySelector("#reservationValidity");
+  validity.textContent = reservationStateLabel(reservation.estado);
+  validity.classList.toggle("invalid", ["cancelada", "expirada"].includes(reservation.estado));
+  const rows = [
+    detailRow("Reserva", reservation.numero_orden),
+    detailRow("Pasajero", reservation.nombre_completo),
+    detailRow("Cooperativa", reservation.cooperativa),
+    detailRow("Salida", ticketTime.format(new Date(reservation.salida))),
+    detailRow("Terminal", `${reservation.terminal_origen} → ${reservation.terminal_destino}`),
+    detailRow("Asientos", (reservation.asientos ?? []).join(", ") || "No asignados"),
+    detailRow("Total presencial", money(reservation.total, reservation.moneda.trim()))
+  ];
+  if (reservation.estado === "reservada") {
+    rows.push(detailRow("Pagar antes de", ticketTime.format(new Date(reservation.expira_en))));
+  }
+  document.querySelector("#reservationDetails").replaceChildren(...rows.flat());
+  document.querySelector("#reservationWarning").hidden = reservation.estado !== "reservada";
+  cancelReservationButton.hidden = !reservation.puede_cancelar;
+  setStatus(
+    reservationStatus,
+    reservation.estado === "reservada"
+      ? "Reserva sin pagar. Debes pagar presencialmente antes de la hora indicada."
+      : reservationStateLabel(reservation.estado),
+    ["cancelada", "expirada"].includes(reservation.estado)
+  );
+  if (!reservationDialog.open) reservationDialog.showModal();
+  try {
+    await drawQr(currentReservationUrl, reservationQr);
+  } catch (error) {
+    console.error("No se pudo dibujar el QR de la reserva:", error.message);
+  }
+}
+
+async function loadReservation(orderNumber, secret = null) {
+  const key = secret || sessionStorage.getItem(`vamonosya:reserva:${orderNumber}`);
+  if (!key) throw new Error("Falta la clave segura de la reserva.");
+  const { data, error } = await window.vamonosyaSupabase.rpc("obtener_reserva_presencial", {
+    p_numero_orden: orderNumber,
+    p_clave_consulta: key
+  });
+  if (error) throw error;
+  if (!data?.[0]) throw new Error("La reserva no existe o el enlace no es válido.");
+  sessionStorage.setItem(`vamonosya:reserva:${orderNumber}`, key);
+  await renderReservation({ ...data[0], clave_consulta: key });
 }
 
 async function renderTicket(ticket, verificationOnly = false) {
@@ -324,23 +402,6 @@ async function renderTicket(ticket, verificationOnly = false) {
   await drawQr(currentTicketUrl);
 }
 
-async function loadPaidTicket(orderNumber) {
-  const secret = sessionStorage.getItem(`vamonosya:compra:${orderNumber}`);
-  if (!secret) throw new Error("No encontramos la clave de esta compra en el dispositivo. Revisa el correo del boleto.");
-  const { data, error } = await window.vamonosyaSupabase.rpc("obtener_boleto", {
-    p_numero_orden: orderNumber,
-    p_clave_consulta: secret
-  });
-  if (error) throw error;
-  if (!data?.[0]) throw new Error("El pago todavía no ha generado un boleto.");
-  const { data: seatData, error: seatError } = await window.vamonosyaSupabase.rpc("obtener_asientos_boleto", {
-    p_numero_orden: orderNumber,
-    p_clave_consulta: secret
-  });
-  if (seatError) throw seatError;
-  await renderTicket({ ...data[0], asientos: seatData?.[0]?.asientos ?? [] });
-}
-
 async function verifyTicket(token) {
   const { data, error } = await window.vamonosyaSupabase.rpc("verificar_boleto", { p_token: token });
   if (error) throw error;
@@ -364,19 +425,16 @@ function showPageMessage(message, error = false) {
   element.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
-async function handlePaymentReturn() {
+async function handlePageLinks() {
   const params = new URLSearchParams(window.location.search);
   const ticketToken = params.get("ticket");
-  const payment = params.get("pago");
-  const order = params.get("orden");
+  const reservationOrder = params.get("reserva");
+  const reservationKey = params.get("clave");
   try {
-    if (ticketToken) await verifyTicket(ticketToken);
-    else if (payment === "exito" && order) await loadPaidTicket(order);
-    else if (payment === "rechazado") showPageMessage("El pago fue rechazado. No se realizó ningún cargo confirmado.", true);
-    else if (payment === "revision") showPageMessage("El pago requiere revisión. No compres nuevamente hasta que confirmemos su estado.", true);
-    else if (payment === "pendiente") showPageMessage("El pago aún no pudo confirmarse. Revisa tu correo o inténtalo nuevamente más tarde.", true);
+    if (reservationOrder && reservationKey) await loadReservation(reservationOrder, reservationKey);
+    else if (ticketToken) await verifyTicket(ticketToken);
   } catch (error) {
-    showPageMessage(error.message || "No se pudo recuperar el boleto.", true);
+    showPageMessage(error.message || "No se pudo recuperar el comprobante.", true);
   }
 }
 
@@ -396,6 +454,155 @@ function wrapCanvasText(context, text, x, y, maxWidth, lineHeight) {
   }
   context.fillText(line.trim(), x, currentY);
   return currentY;
+}
+
+function reservationImageCanvas() {
+  if (!currentReservation) throw new Error("No hay una reserva para generar el comprobante.");
+  const canvas = document.createElement("canvas");
+  canvas.width = 1200;
+  canvas.height = 1900;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#f5f7fc";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#ffffff";
+  context.beginPath();
+  context.roundRect(70, 60, 1060, 1760, 38);
+  context.fill();
+
+  context.fillStyle = "#101b38";
+  context.font = "bold 62px Arial";
+  context.fillText("Vamonos", 130, 165);
+  const brandWidth = context.measureText("Vamonos").width;
+  context.fillStyle = "#174be8";
+  context.fillText("Ya", 130 + brandWidth, 165);
+
+  const invalid = ["cancelada", "expirada"].includes(currentReservation.estado);
+  context.fillStyle = invalid ? "#fee4e2" : "#dff6e8";
+  context.beginPath();
+  context.roundRect(130, 205, 500, 62, 31);
+  context.fill();
+  context.fillStyle = invalid ? "#b42318" : "#087443";
+  context.font = "bold 27px Arial";
+  context.fillText(reservationStateLabel(currentReservation.estado).toUpperCase(), 155, 246);
+
+  context.fillStyle = "#101b38";
+  context.font = "bold 52px Arial";
+  let y = wrapCanvasText(
+    context,
+    `${currentReservation.origen} → ${currentReservation.destino}`,
+    130,
+    350,
+    940,
+    62
+  ) + 90;
+  const lines = [
+    ["Reserva", currentReservation.numero_orden],
+    ["Pasajero", currentReservation.nombre_completo],
+    ["Cooperativa", currentReservation.cooperativa],
+    ["Salida", ticketTime.format(new Date(currentReservation.salida))],
+    ["Terminal", `${currentReservation.terminal_origen} → ${currentReservation.terminal_destino}`],
+    ["Asientos", (currentReservation.asientos ?? []).join(", ") || "No asignados"],
+    ["Total presencial", money(currentReservation.total, currentReservation.moneda.trim())]
+  ];
+  if (currentReservation.estado === "reservada") {
+    lines.push(["Pagar antes de", ticketTime.format(new Date(currentReservation.expira_en))]);
+  }
+  for (const [label, value] of lines) {
+    context.fillStyle = "#667085";
+    context.font = "23px Arial";
+    context.fillText(String(label).toUpperCase(), 130, y);
+    context.fillStyle = "#101b38";
+    context.font = "bold 30px Arial";
+    y = wrapCanvasText(context, value, 130, y + 40, 940, 38) + 66;
+  }
+
+  const qrSize = 330;
+  const qrY = Math.min(Math.max(y + 10, 1280), 1410);
+  context.drawImage(reservationQr, (canvas.width - qrSize) / 2, qrY, qrSize, qrSize);
+  context.fillStyle = "#8a5a00";
+  context.font = "bold 27px Arial";
+  context.textAlign = "center";
+  wrapCanvasText(
+    context,
+    currentReservation.estado === "reservada"
+      ? "Reserva sin pagar. Debes pagar presencialmente."
+      : reservationStateLabel(currentReservation.estado),
+    canvas.width / 2,
+    qrY + qrSize + 70,
+    900,
+    38
+  );
+  context.textAlign = "start";
+  return canvas;
+}
+
+function canvasBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("No se pudo generar la imagen de la reserva."));
+    }, "image/png");
+  });
+}
+
+async function reservationImageFile() {
+  const blob = await canvasBlob(reservationImageCanvas());
+  return new File([blob], `${currentReservation.numero_orden}.png`, { type: "image/png" });
+}
+
+async function downloadReservationImage() {
+  if (!currentReservation) return;
+  const canvas = reservationImageCanvas();
+  const link = document.createElement("a");
+  link.download = `${currentReservation.numero_orden}.png`;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+}
+
+async function reservationEmailErrorMessage(error) {
+  const response = error?.context;
+  if (response && typeof response.clone === "function") {
+    const status = response.status;
+    const details = await response.clone().json().catch(() => null);
+    if (status === 404 || details?.code === "NOT_FOUND") {
+      return "La función de correo enviar-reserva todavía no está desplegada en Supabase.";
+    }
+    if (details?.error) return String(details.error);
+    if (details?.message) return String(details.message);
+  }
+  return error?.message || "No se pudo enviar el comprobante por correo.";
+}
+
+async function sendReservationEmail() {
+  if (!currentReservation?.numero_orden || !currentReservation?.clave_consulta) return;
+  emailReservationButton.disabled = true;
+  setStatus(reservationStatus, "Enviando el comprobante al correo registrado…");
+  try {
+    const imageData = reservationImageCanvas().toDataURL("image/png").split(",")[1];
+    const { data, error } = await window.vamonosyaSupabase.functions.invoke("enviar-reserva", {
+      body: {
+        numero_orden: currentReservation.numero_orden,
+        clave_consulta: currentReservation.clave_consulta,
+        imagen_base64: imageData
+      }
+    });
+    if (error) throw error;
+    const prefix = data?.ya_enviado ? "El comprobante ya había sido enviado" : "Comprobante enviado";
+    setStatus(
+      reservationStatus,
+      `${prefix} a ${currentReservation.correo}. Reserva sin pagar; debes pagar presencialmente.`
+    );
+  } catch (error) {
+    console.error("No se pudo enviar el comprobante por correo:", error);
+    const reason = await reservationEmailErrorMessage(error);
+    setStatus(
+      reservationStatus,
+      `La reserva está confirmada, pero el correo no pudo enviarse: ${reason} Puedes descargar o compartir la imagen.`,
+      true
+    );
+  } finally {
+    emailReservationButton.disabled = false;
+  }
 }
 
 async function downloadTicketImage() {
@@ -448,6 +655,48 @@ async function downloadTicketImage() {
 }
 
 document.querySelector("#closeTicket").addEventListener("click", () => ticketDialog.close());
+document.querySelector("#closeReservation").addEventListener("click", () => reservationDialog.close());
+cancelReservationButton.addEventListener("click", async () => {
+  if (!currentReservation?.puede_cancelar) return;
+  if (!window.confirm("¿Quieres cancelar esta reserva y liberar los asientos?")) return;
+  cancelReservationButton.disabled = true;
+  try {
+    const { error } = await window.vamonosyaSupabase.rpc("cancelar_reserva_presencial", {
+      p_numero_orden: currentReservation.numero_orden,
+      p_clave_consulta: currentReservation.clave_consulta
+    });
+    if (error) throw error;
+    await loadReservation(currentReservation.numero_orden, currentReservation.clave_consulta);
+    window.localStorage.setItem("vamonosya-trips-updated", String(Date.now()));
+  } catch (error) {
+    setStatus(reservationStatus, error.message || "No se pudo cancelar la reserva.", true);
+  } finally {
+    cancelReservationButton.disabled = false;
+  }
+});
+document.querySelector("#shareReservation").addEventListener("click", async () => {
+  if (!currentReservationUrl || !currentReservation) return;
+  try {
+    const file = await reservationImageFile();
+    const shareData = {
+      files: [file],
+      title: `Reserva ${currentReservation.numero_orden}`,
+      text: `Reserva sin pagar. Debes pagar presencialmente. ${currentReservationUrl}`
+    };
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      await navigator.share(shareData);
+    } else {
+      await downloadReservationImage();
+      setStatus(reservationStatus, "La imagen fue descargada. Ya puedes adjuntarla en WhatsApp, Mensajes o correo.");
+    }
+  } catch (error) {
+    if (error?.name !== "AbortError") {
+      setStatus(reservationStatus, error.message || "No se pudo compartir la imagen.", true);
+    }
+  }
+});
+emailReservationButton.addEventListener("click", sendReservationEmail);
+downloadReservationButton.addEventListener("click", downloadReservationImage);
 document.querySelector("#downloadTicket").addEventListener("click", downloadTicketImage);
 document.querySelector("#printTicket").addEventListener("click", () => window.print());
 document.querySelector("#shareTicket").addEventListener("click", async () => {
@@ -460,4 +709,4 @@ document.querySelector("#shareTicket").addEventListener("click", async () => {
   }
 });
 
-handlePaymentReturn();
+handlePageLinks();

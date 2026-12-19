@@ -23,6 +23,19 @@ no se almacenan contraseñas ni sesiones en tablas propias.
   exclusiva de asientos.
 - `migrations/20261215000001_optional_cooperative_documents.sql`: permite el alta
   sin documentos y conserva la validación conjunta cuando se adjuntan después.
+- `migrations/20261217000000_daily_trip_schedules.sql`: permite registrar un
+  horario diario una sola vez. Cada fecha se materializa como un viaje
+  independiente y una tarea automática mantiene 60 días futuros sin mezclar
+  asientos, compras ni boletos.
+- `migrations/20261217000001_daily_trip_visibility.sql`: limita la cartelera
+  general a la fecha actual y muestra cada horario diario una sola vez en el
+  portal de la cooperativa.
+- `migrations/20261217000002_next_daily_trip.sql`: mantiene una sola salida por
+  horario en la cartelera; cuando la salida de hoy ya pasó, muestra
+  automáticamente la siguiente disponible.
+- `migrations/20261218000000_in_person_reservations.sql`: reemplaza el cobro en
+  línea por reservas con pago presencial, vencimiento automático, cancelación
+  segura y acciones auditadas para operadores.
 - `seed.sql`: cooperativa y viajes ficticios para los próximos 14 días. Se usa
   únicamente en desarrollo.
 
@@ -125,49 +138,42 @@ autenticidad documental que pueda requerir la operación legal de la cooperativa
 RLS y las funciones RPC limitan la administración a la cuenta autenticada de
 cada cooperativa.
 
-## Pagos y correo de boletos
+## Reservas y pago presencial
 
-Las Edge Functions `crear-pago` y `retorno-pago` integran la Hosted Payment Page
-de Tilopay. `retorno-pago` vuelve a consultar la transacción en el servidor antes
-de emitir el boleto; nunca confía solamente en los parámetros del navegador o
-del webhook. Si se configura Resend, intenta enviar el boleto por correo. El
-boleto también ofrece enlaces prellenados para compartirlo por SMS o WhatsApp;
-el pasajero debe elegir el destinatario y confirmar el envío en su aplicación.
+`crear_reserva_presencial(...)` bloquea atómicamente los asientos y genera un
+comprobante consultable mediante número de reserva y clave aleatoria. Solo se
+aceptan reservas hasta 30 minutos antes de la salida y una tarea programada
+libera las que no fueron pagadas. Cada correo o teléfono puede mantener como
+máximo tres reservas activas.
 
-La integración actual usa una sola cuenta/comercio de Tilopay configurada en
-Supabase. No enruta ni liquida automáticamente el pago a la cuenta de la
-cooperativa que opera el viaje. No habilites pagos hasta que Tilopay confirme y
-se configure un modelo de liquidación directa por cooperativa.
+El pasajero puede cancelar una reserva sin pagar desde su enlace. En el portal
+privado, `listar_reservas_cooperativa(...)` y
+`gestionar_reserva_presencial(...)` permiten confirmar el pago recibido,
+cancelar y marcar el abordaje. Las acciones guardan el usuario, nombre y fecha
+del operador. La integración con Tilopay y sus Edge Functions fue retirada.
+Si las funciones antiguas continúan desplegadas en el proyecto remoto,
+elimínalas desde **Supabase Dashboard > Edge Functions** (`crear-pago` y
+`retorno-pago`). La migración también revoca sus permisos de base de datos para
+que no puedan crear cobros nuevos.
 
-Configura los secretos directamente en Supabase, nunca en GitHub ni en archivos
-del sitio:
+## Entrega del comprobante de reserva
+
+Después de crear una reserva, la aplicación genera el comprobante completo como
+PNG, incluido su código QR. Intenta enviarlo automáticamente al correo que dio
+el pasajero. Los botones del comprobante permiten reintentar el correo,
+descargar la imagen o abrir la hoja de compartir del teléfono para enviarla por
+WhatsApp, Mensajes, correo u otra aplicación instalada.
+
+Aplica `20261218000001_reservation_receipt_delivery.sql` y configura los secretos
+de la función (el dominio del remitente debe estar verificado en Resend):
 
 ```powershell
-supabase secrets set SITE_URL=https://vamonosya.gueguensedigital.com
-supabase secrets set TILOPAY_API_USER=... TILOPAY_API_PASSWORD=... TILOPAY_API_KEY=...
-supabase secrets set TILOPAY_MERCHANT_ID=...
-supabase secrets set RESEND_API_KEY=... TICKET_EMAIL_FROM="VamonosYa <boletos@tudominio.com>"
+supabase secrets set RESEND_API_KEY="re_..." RESERVATION_EMAIL_FROM="VamonosYa <reservas@tu-dominio.com>" SITE_URL="https://vamonosya.gueguensedigital.com"
+supabase functions deploy enviar-reserva --no-verify-jwt
 ```
 
-Despliega las funciones. La función de retorno acepta solicitudes directas de
-Tilopay, por lo que se publica sin verificación JWT; ella no confía en esos datos
-y confirma siempre mediante `/api/v1/consult`.
-
-```powershell
-supabase functions deploy crear-pago --no-verify-jwt
-supabase functions deploy retorno-pago --no-verify-jwt
-```
-
-La migración deja `pagos_habilitados = false`. Después de configurar Tilopay y
-probar una tarjeta del entorno TEST, habilita el checkout desde SQL Editor:
-
-```sql
-update public.configuracion_pagos
-set pagos_habilitados = true,
-    actualizado_en = now()
-where id = true;
-```
-
-El tipo de cambio se guarda como una instantánea en cada compra. Actualiza
-`tipo_cambio_nio_usd` cuando cambie el tipo oficial aplicable, antes de habilitar
-ventas con la nueva tasa.
+`enviar-reserva` comprueba el número y la clave privada de la reserva, obtiene
+el destinatario desde la base de datos y evita envíos duplicados. La clave de
+Resend y la clave administrativa de Supabase nunca se exponen al navegador.
+El envío automático a un número por SMS o WhatsApp requiere contratar un
+proveedor de mensajería; la hoja nativa de compartir no necesita ese proveedor.

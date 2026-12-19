@@ -17,14 +17,12 @@ Los pasajeros tienen acceso libre, sin registro, a la búsqueda y al listado de
 todos los viajes publicados por cooperativas activas. Solamente las cooperativas
 se registran e inician sesión mediante su correo y una contraseña.
 
-La compra de boletos usa una reserva atómica de cupos durante 15 minutos. El
-pasajero indica nombre, correo, teléfono con código de país, cantidad y moneda
-NIO o USD. La tarjeta se captura únicamente en la página alojada de Tilopay; la
-aplicación nunca recibe ni almacena el número de tarjeta. El boleto se emite
-solamente después de consultar y confirmar la transacción desde una Edge
-Function. Incluye QR verificable, descarga PNG, impresión/PDF y enlace para
-compartir. El envío por correo se realiza con Resend; Twilio y WhatsApp no forman
-parte de esta integración.
+La reserva de asientos es gratuita y el pago se realiza presencialmente a la
+cooperativa. El pasajero recibe por correo un comprobante PNG con QR, puede
+compartir la imagen desde su teléfono y cancelar desde su enlace seguro. Las
+reservas sin pagar vencen 30 minutos antes de la salida; al
+confirmar el pago, el asiento permanece ocupado. El portal registra qué operador
+confirmó el pago, canceló la reserva o marcó el abordaje.
 
 Para completar el alta, una cooperativa debe indicar su RUC y departamento. Las
 fotografías del documento del RUC y del permiso municipal son opcionales durante

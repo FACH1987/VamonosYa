@@ -206,9 +206,44 @@ window.addEventListener("appinstalled", () => {
   notice.classList.add("visible");
 });
 
-const localToday = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Managua" }).format(new Date());
+const managuaDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Managua" });
+const managuaClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Managua",
+  hour12: false,
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit"
+});
+
+function currentManaguaDate() {
+  return managuaDate.format(new Date());
+}
+
+let localToday = currentManaguaDate();
 travelDate.min = localToday;
 travelDate.value = localToday;
+
+function scheduleMidnightRefresh() {
+  const clockParts = Object.fromEntries(
+    managuaClock.formatToParts(new Date()).map(({ type, value }) => [type, value])
+  );
+  const elapsedSeconds = (Number(clockParts.hour) % 24) * 3600
+    + Number(clockParts.minute) * 60
+    + Number(clockParts.second);
+  const millisecondsUntilMidnight = (86_400 - elapsedSeconds) * 1000 + 250;
+  window.setTimeout(() => {
+    const previousDate = localToday;
+    localToday = currentManaguaDate();
+    travelDate.min = localToday;
+    if (!travelDate.value || travelDate.value === previousDate || travelDate.value < localToday) {
+      travelDate.value = localToday;
+    }
+    tripResults.replaceChildren();
+    tripResults.hidden = true;
+    loadAllTrips({ quiet: true });
+    scheduleMidnightRefresh();
+  }, millisecondsUntilMidnight);
+}
 
 const tripSearch = document.querySelector("#tripSearch");
 const searchButton = tripSearch.querySelector(".search-button");
@@ -303,7 +338,7 @@ function renderTrip(trip, showCooperative = true) {
   priceCell.append(priceLabel, priceValue);
   buyButton.type = "button";
   buyButton.className = "buy-ticket-button";
-  buyButton.textContent = "Comprar boleto";
+  buyButton.textContent = "Reservar asiento";
   buyButton.disabled = Number(trip.cupos_disponibles) < 1;
   buyButton.addEventListener("click", () => {
     window.dispatchEvent(new CustomEvent("vamonosya:purchase", {
@@ -405,6 +440,7 @@ loadDestinations().catch(() => {
   showSearchNotice("No se pudo cargar el catálogo de destinos. Inténtalo nuevamente.", true);
 });
 loadAllTrips();
+scheduleMidnightRefresh();
 refreshAllTrips.addEventListener("click", loadAllTrips);
 window.addEventListener("storage", (event) => {
   if (event.key === tripsUpdatedKey) loadAllTrips({ quiet: true });

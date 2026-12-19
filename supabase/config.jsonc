@@ -20,10 +20,7 @@
     }
   },
   "functions": {
-    "crear-pago": {
-      "verify_jwt": false
-    },
-    "retorno-pago": {
+    "enviar-reserva": {
       "verify_jwt": false
     }
   }
