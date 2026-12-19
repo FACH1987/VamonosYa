@@ -678,11 +678,7 @@ document.querySelector("#shareReservation").addEventListener("click", async () =
   if (!currentReservationUrl || !currentReservation) return;
   try {
     const file = await reservationImageFile();
-    const shareData = {
-      files: [file],
-      title: `Reserva ${currentReservation.numero_orden}`,
-      text: `Reserva sin pagar. Debes pagar presencialmente. ${currentReservationUrl}`
-    };
+    const shareData = { files: [file] };
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
       await navigator.share(shareData);
     } else {
